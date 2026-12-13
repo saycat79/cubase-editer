@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -7,2748 +6,1378 @@
 <title>CUBASE editor</title>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;font-family:Arial,sans-serif;background:#101522;color:#edf2ff}
+#app{width:100%;height:100%;display:flex;flex-direction:column}
+#header{height:52px;min-height:52px;display:flex;align-items:center;padding:0 17px;background:#182236;border-bottom:1px solid #303d55;font-size:19px;font-weight:bold;letter-spacing:.4px}
+#workspace{position:relative;flex:1;min-height:0;overflow:hidden;background:#101522}
+#editor{position:absolute;inset:0;display:flex;background:#101522}
+#lineNumbers{width:43px;flex-shrink:0;overflow:hidden;padding:15px 8px 15px 0;text-align:right;color:#65738c;background:#131c2d;border-right:1px solid #26334a;font:13px/22px monospace;user-select:none;white-space:pre;position:relative;z-index:3}
+#highlight{position:absolute;left:43px;right:0;top:0;bottom:0;margin:0;padding:15px;overflow:hidden;pointer-events:none;white-space:pre;overflow-wrap:normal;font:13px/22px monospace;tab-size:2;color:#d4d4d4;z-index:1}
+#highlightCode{font:inherit;white-space:inherit}
+#code{position:relative;z-index:2;flex:1;width:0;height:100%;resize:none;border:0;outline:none;padding:15px;color:transparent;-webkit-text-fill-color:transparent;background:transparent;font:13px/22px monospace;tab-size:2;white-space:pre;overflow:auto;caret-color:#8bbcff}
+#code::placeholder{color:#68758d;-webkit-text-fill-color:#68758d}
+#code::selection{background:#557db866}
+.syntax-keyword{color:#C586C0}
+.syntax-function{color:#DCDCAA}
+.syntax-number{color:#B5CEA8}
+.syntax-string{color:#CE9178}
+.syntax-identifier{color:#9CDCFE}
+.syntax-comment{color:#6A9955}
+.syntax-delimiter{color:#C586C0}
+.syntax-normal{color:#D4D4D4}
 
-html, body {
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  overflow: hidden;
-  font-family: Arial, sans-serif;
-  background: #101522;
-  color: #edf2ff;
-}
-
-#app {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-#header {
-  height: 52px;
-  min-height: 52px;
-  display: flex;
-  align-items: center;
-  padding: 0 17px;
-  background: #182236;
-  border-bottom: 1px solid #303d55;
-  font-size: 19px;
-  font-weight: bold;
-  letter-spacing: .4px;
-}
-
-#workspace {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  background: #101522;
-}
-
-#editor {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  background: #101522;
-}
-
-#lineNumbers {
-  width: 43px;
-  flex-shrink: 0;
-  overflow: hidden;
-  padding: 15px 8px 15px 0;
-  text-align: right;
-  color: #65738c;
-  background: #131c2d;
-  border-right: 1px solid #26334a;
-  font: 13px/22px monospace;
-  user-select: none;
-  white-space: pre;
-  position: relative;
-  z-index: 3;
-}
-
-/* 구문 강조 레이어 */
-#highlight {
-  position: absolute;
-  left: 43px;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  margin: 0;
-  padding: 15px;
-  overflow: hidden;
-  pointer-events: none;
-  white-space: pre;
-  overflow-wrap: normal;
-  font: 13px/22px monospace;
-  tab-size: 2;
-  color: #d4d4d4;
-  z-index: 1;
-}
-
-#highlightCode {
-  font: inherit;
-  white-space: inherit;
-}
-
-/* 실제 입력창 */
-#code {
-  position: relative;
-  z-index: 2;
-  flex: 1;
-  width: 0;
-  height: 100%;
-  resize: none;
-  border: 0;
-  outline: none;
-  padding: 15px;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  background: transparent;
-  font: 13px/22px monospace;
-  tab-size: 2;
-  white-space: pre;
-  overflow: auto;
-  caret-color: #8bbcff;
-}
-
-#code::placeholder {
-  color: #68758d;
-  -webkit-text-fill-color: #68758d;
-}
-
-#code::selection {
-  background: #557db866;
-}
-
-/* 구문 색상 */
-.syntax-keyword {
-  color: #C586C0;
-}
-
-.syntax-function {
-  color: #DCDCAA;
-}
-
-.syntax-number {
-  color: #B5CEA8;
-}
-
-.syntax-string {
-  color: #CE9178;
-}
-
-.syntax-identifier {
-  color: #9CDCFE;
-}
-
-.syntax-comment {
-  color: #6A9955;
-}
-
-.syntax-delimiter {
-  color: #C586C0;
-}
-
-.syntax-normal {
-  color: #D4D4D4;
-}
-
-#preview {
-  position: absolute;
-  z-index: 10;
-  top: 16px;
-  right: 14px;
-  width: 180px;
-  height: 155px;
-  min-width: 130px;
-  min-height: 110px;
-  max-width: calc(100% - 12px);
-  max-height: calc(100% - 12px);
-  display: flex;
-  flex-direction: column;
-  background: #1a263b;
-  border: 1px solid #536782;
-  border-radius: 9px;
-  overflow: hidden;
-  box-shadow: 0 5px 22px #0008;
-}
-
-#previewHeader {
-  height: 29px;
-  min-height: 29px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 8px;
-  background: #263750;
-  border-bottom: 1px solid #536782;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-}
-
-#previewHeader:active {
-  cursor: grabbing;
-}
-
-#previewTitle {
-  font-size: 11px;
-  font-weight: bold;
-  letter-spacing: .4px;
-}
-
-#dragIcon {
-  width: 19px;
-  height: 19px;
-  flex-shrink: 0;
-}
-
-#previewCanvas {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-  background: #111a2a;
-}
-
-#previewCanvas canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-#previewStatus {
-  position: absolute;
-  left: 5px;
-  bottom: 4px;
-  font-size: 9px;
-  color: #b9c8df;
-  pointer-events: none;
-  text-shadow: 0 1px 3px #000;
-}
-
-#bottom {
-  height: 48px;
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 0 12px;
-  background: #182236;
-  border-top: 1px solid #303d55;
-}
-
-.action {
-  border: 1px solid #526783;
-  background: #263750;
-  color: #edf2ff;
-  border-radius: 6px;
-  padding: 7px 15px;
-  font-size: 11px;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-.action:active {
-  background: #3b567a;
-}
-
-#runButton {
-  background: #3269a5;
-  border-color: #568fcf;
-}
-
-#message {
-  margin-right: auto;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: #9aabc4;
-  font-size: 10px;
-}
-
-#errorPanel {
-  display: none;
-  position: absolute;
-  z-index: 20;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  max-height: 35%;
-  overflow: auto;
-  padding: 9px;
-  border: 1px solid #a44c59;
-  border-radius: 7px;
-  background: #351e2a;
-  color: #ffd9df;
-  font: 11px/1.6 monospace;
-  white-space: pre-wrap;
-}
-
-@media (max-width: 500px) {
-  #preview {
-    width: 155px;
-    height: 130px;
-  }
-
-  #header {
-    font-size: 17px;
-  }
-
-  #code,
-  #highlight {
-    font-size: 12px;
-  }
+#preview{position:absolute;z-index:10;top:16px;right:14px;width:180px;height:155px;min-width:130px;min-height:110px;max-width:calc(100% - 12px);max-height:calc(100% - 12px);display:flex;flex-direction:column;background:#1a263b;border:1px solid #536782;border-radius:9px;overflow:hidden;box-shadow:0 5px 22px #0008}
+#previewHeader{height:29px;min-height:29px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;background:#263750;border-bottom:1px solid #536782;cursor:grab;touch-action:none;user-select:none}
+#previewHeader:active{cursor:grabbing}
+#previewTitle{font-size:11px;font-weight:bold;letter-spacing:.4px}
+#previewCanvas{flex:1;min-height:0;position:relative;background:#111a2a}
+#previewCanvas canvas{display:block;width:100%;height:100%}
+#previewStatus{position:absolute;left:5px;bottom:4px;font-size:9px;color:#b9c8df;pointer-events:none;text-shadow:0 1px 3px #000}
+#closePreview{display:none;border:0;background:transparent;color:white;font-size:17px;padding:0 5px}
+#preview.fullscreen{position:fixed;inset:0!important;width:100%!important;height:100%!important;max-width:none;max-height:none;border:0;border-radius:0;z-index:1000}
+#preview.fullscreen #previewHeader{height:45px;min-height:45px;cursor:default}
+#preview.fullscreen #closePreview{display:block}
+#preview.fullscreen #previewTitle{font-size:14px}
+#bottom{height:48px;min-height:48px;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 12px;background:#182236;border-top:1px solid #303d55}
+.action{border:1px solid #526783;background:#263750;color:#edf2ff;border-radius:6px;padding:7px 15px;font-size:11px;font-weight:bold;cursor:pointer}
+.action:active{background:#3b567a}
+#runButton{background:#3269a5;border-color:#568fcf}
+#message{margin-right:auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#9aabc4;font-size:10px}
+#errorPanel{display:none;position:absolute;z-index:20;left:8px;right:8px;bottom:8px;max-height:35%;overflow:auto;padding:9px;border:1px solid #a44c59;border-radius:7px;background:#351e2a;color:#ffd9df;font:11px/1.6 monospace;white-space:pre-wrap}
+@media(max-width:500px){
+#preview{width:155px;height:130px}
+#header{font-size:17px}
+#code,#highlight{font-size:12px}
 }
 </style>
 </head>
 
 <body>
 <div id="app">
+<header id="header">CUBASE editor</header>
 
-  <header id="header">CUBASE editor</header>
+<main id="workspace">
+<div id="editor">
+<div id="lineNumbers">1</div>
+<pre id="highlight" aria-hidden="true"><code id="highlightCode"></code></pre>
+<textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+</div>
 
-  <main id="workspace">
+<section id="preview">
+<div id="previewHeader">
+<span id="previewTitle">Preview</span>
+<button id="closePreview" title="편집 화면으로 돌아가기">×</button>
+<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#dce8fa" stroke-width="1.5">
+<path d="M12 2L9 5h2v4h2V5h2zM12 22l-3-3h2v-4h2v4h2zM2 12l3-3v2h4v2H5v2zM22 12l-3-3v2h-4v2h4v2z" fill="#dce8fa" stroke="none"/>
+</svg>
+</div>
+<div id="previewCanvas">
+<div id="previewStatus">READY</div>
+</div>
+</section>
 
-    <div id="editor">
-      <div id="lineNumbers">1</div>
+<div id="errorPanel"></div>
+</main>
 
-      <pre id="highlight" aria-hidden="true"><code id="highlightCode"></code></pre>
-
-      <textarea id="code" spellcheck="false" autocapitalize="off"
-        autocomplete="off" autocorrect="off"
-        placeholder="<-STATE cubase->
-create &quot;my_cube&quot; {
-  position(0, 0, 0)
-  size(3, 3, 3)
-  rotation(Z, 0)
-  color(&quot;#FF0000&quot;)
-}
->-END cubase-<"></textarea>
-    </div>
-
-    <section id="preview">
-      <div id="previewHeader">
-        <span id="previewTitle">Preview</span>
-
-        <svg id="dragIcon" viewBox="0 0 24 24"
-             fill="none" stroke="#dce8fa"
-             stroke-width="1.5" stroke-linecap="round"
-             stroke-linejoin="round">
-          <path d="M12 2 L9.2 5.2 L11 5.2 L11 9.2
-                   L13 9.2 L13 5.2 L14.8 5.2 Z"
-                fill="#dce8fa" stroke="none"/>
-          <path d="M12 22 L9.2 18.8 L11 18.8 L11 14.8
-                   L13 14.8 L13 18.8 L14.8 18.8 Z"
-                fill="#dce8fa" stroke="none"/>
-          <path d="M2 12 L5.2 9.2 L5.2 11 L9.2 11
-                   L9.2 13 L5.2 13 L5.2 14.8 Z"
-                fill="#dce8fa" stroke="none"/>
-          <path d="M22 12 L18.8 9.2 L18.8 11 L14.8 11
-                   L14.8 13 L18.8 13 L18.8 14.8 Z"
-                fill="#dce8fa" stroke="none"/>
-        </svg>
-      </div>
-
-      <div id="previewCanvas">
-        <div id="previewStatus">READY</div>
-      </div>
-    </section>
-
-    <div id="errorPanel"></div>
-  </main>
-
-  <footer id="bottom">
-    <div id="message">Ready</div>
-    <button class="action" id="runButton">RUN</button>
-    <button class="action" id="incodeButton">INCODE</button>
-  </footer>
+<footer id="bottom">
+<div id="message">Ready</div>
+<button class="action" id="runButton">RUN</button>
+<button class="action" id="incodeButton">INCODE</button>
+</footer>
 </div>
 
 <script type="module">
-import * as THREE from
-  "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 
-/* =========================================================
-   CUBASE LEXER
-========================================================= */
+/* =====================================================
+   ELEMENTS
+===================================================== */
+
+const $ = id => document.getElementById(id);
+
+const codeInput = $("code");
+const lineNumbers = $("lineNumbers");
+const highlight = $("highlight");
+const highlightCode = $("highlightCode");
+const preview = $("preview");
+const previewCanvas = $("previewCanvas");
+const previewStatus = $("previewStatus");
+const message = $("message");
+const errorPanel = $("errorPanel");
+
+const START = "<-STATE cubase->";
+const END = ">-END cubase-<";
 
 const KEYWORDS = new Set([
-  "create", "change", "repeat", "excel",
-  "break", "if", "else", "def"
+  "create","change","repeat","excel","break","if","else","def"
 ]);
 
 const FUNCTIONS = new Set([
-  "position", "move", "size", "rotation", "Volume",
-  "color", "opacity", "hide", "show", "delete",
-  "timestop", "shapefunction", "pathfunction",
-  "patternfunction", "integral3D", "FormNumber",
-  "plane", "shadow", "time"
+  "position","move","size","rotation","Volume",
+  "color","opacity","hide","show","delete",
+  "timestop","shapefunction","pathfunction",
+  "patternfunction","integral3D","FormNumber",
+  "plane","shadow","time"
 ]);
 
-const START_DELIMITER = "<-STATE cubase->";
-const END_DELIMITER = ">-END cubase-<";
+/* =====================================================
+   LEXER
+===================================================== */
 
 class CubaseLexer {
-  constructor(source) {
-    this.source = String(source ?? "");
-    this.tokens = [];
-    this.errors = [];
-    this.position = 0;
-    this.line = 1;
-    this.column = 1;
+  constructor(source){
+    this.source=String(source);
+    this.tokens=[];
+    this.errors=[];
+    this.i=0;
+    this.line=1;
+    this.col=1;
   }
 
-  current() {
-    return this.source[this.position] ?? null;
+  current(){return this.source[this.i]??null}
+  peek(n=1){return this.source[this.i+n]??null}
+  end(){return this.i>=this.source.length}
+
+  mark(){
+    return {offset:this.i,line:this.line,column:this.col};
   }
 
-  peek(distance = 1) {
-    return this.source[this.position + distance] ?? null;
+  advance(){
+    if(this.end())return null;
+    const c=this.source[this.i++];
+    if(c==="\n"){this.line++;this.col=1}
+    else this.col++;
+    return c;
   }
 
-  isAtEnd() {
-    return this.position >= this.source.length;
-  }
-
-  advance() {
-    if (this.isAtEnd()) return null;
-
-    const char = this.source[this.position];
-
-    if (char === "\r") {
-      this.position++;
-      if (this.source[this.position] === "\n") this.position++;
-      this.line++;
-      this.column = 1;
-      return "\n";
-    }
-
-    this.position++;
-
-    if (char === "\n") {
-      this.line++;
-      this.column = 1;
-    } else {
-      this.column++;
-    }
-
-    return char;
-  }
-
-  mark() {
-    return {
-      offset: this.position,
-      line: this.line,
-      column: this.column
-    };
-  }
-
-  addToken(type, value, start, extra = {}) {
+  add(type,value,start,extra={}){
     this.tokens.push({
-      type,
-      value,
-      lexeme: this.source.slice(start.offset, this.position),
-      line: start.line,
-      column: start.column,
-      offset: start.offset,
-      endOffset: this.position,
-      endLine: this.line,
-      endColumn: this.column,
+      type,value,
+      lexeme:this.source.slice(start.offset,this.i),
+      offset:start.offset,
+      endOffset:this.i,
+      line:start.line,
+      column:start.column,
       ...extra
     });
   }
 
-  addError(message, start) {
+  error(msg,start){
     this.errors.push({
-      message,
-      line: start.line,
-      column: start.column,
-      offset: start.offset
+      message:msg,
+      line:start.line,
+      column:start.column,
+      offset:start.offset
     });
   }
 
-  isDigit(char) {
-    return char !== null && /[0-9]/.test(char);
-  }
+  tokenize(){
+    while(!this.end()){
+      const start=this.mark();
+      const c=this.current();
 
-  isIdentifierStart(char) {
-    return char !== null && /[\p{L}_]/u.test(char);
-  }
-
-  isIdentifierPart(char) {
-    return char !== null && /[\p{L}\p{N}_]/u.test(char);
-  }
-
-  tokenize() {
-    while (!this.isAtEnd()) {
-      const start = this.mark();
-      const char = this.current();
-
-      if (/\s/.test(char)) {
-        this.readWhitespace(start);
-        continue;
-      }
-
-      if (this.source.startsWith(START_DELIMITER, this.position)) {
-        this.readDelimiter("START_DELIMITER", START_DELIMITER, start);
-        continue;
-      }
-
-      if (this.source.startsWith(END_DELIMITER, this.position)) {
-        this.readDelimiter("END_DELIMITER", END_DELIMITER, start);
-        continue;
-      }
-
-      if ((char === "<" || char === ">") &&
-          this.checkMalformedDelimiter(start)) {
-        continue;
-      }
-
-      if (char === "*" && this.peek() === "*") {
-        this.readComment(start);
-        continue;
-      }
-
-      if (char === '"' || char === "'") {
-        this.readString(start);
-        continue;
-      }
-
-      if (this.isDigit(char)) {
-        this.readNumber(start);
-        continue;
-      }
-
-      if (this.isIdentifierStart(char)) {
-        this.readWord(start);
-        continue;
-      }
-
-      if (this.readOperator(start)) continue;
-      if (this.readSymbol(start)) continue;
-
-      this.addError("알 수 없는 문자: '" + char + "'", start);
-      this.advance();
-    }
-
-    this.validateDelimiters();
-
-    return {
-      tokens: this.tokens,
-      errors: this.errors
-    };
-  }
-
-  readDelimiter(type, delimiter, start) {
-    for (let i = 0; i < delimiter.length; i++) {
-      this.advance();
-    }
-
-    this.addToken(type, delimiter, start);
-  }
-
-  checkMalformedDelimiter(start) {
-    const remaining = this.source.slice(this.position);
-    const looksLikeStart = /^<-STATE\b/i.test(remaining);
-    const looksLikeEnd = /^>-END\b/i.test(remaining);
-
-    if (!looksLikeStart && !looksLikeEnd) return false;
-
-    const expected = looksLikeStart
-      ? START_DELIMITER
-      : END_DELIMITER;
-
-    this.addError(
-      "잘못된 표시입니다. 정확한 표기: " + expected,
-      start
-    );
-
-    while (!this.isAtEnd() && !/\s/.test(this.current())) {
-      this.advance();
-    }
-
-    return true;
-  }
-
-  readWhitespace(start) {
-    while (!this.isAtEnd() && /\s/.test(this.current())) {
-      this.advance();
-    }
-
-    this.addToken("WHITESPACE", " ", start);
-  }
-
-  readComment(start) {
-    this.advance();
-    this.advance();
-
-    let closed = false;
-
-    while (!this.isAtEnd()) {
-      if (this.current() === "*" && this.peek() === "*") {
+      if(/\s/.test(c)){
         this.advance();
-        this.advance();
-        closed = true;
-        break;
-      }
-
-      this.advance();
-    }
-
-    this.addToken("COMMENT", "COMMENT", start, { closed });
-
-    if (!closed) {
-      this.addError(
-        "주석이 닫히지 않았습니다. '**'가 필요합니다.",
-        start
-      );
-    }
-  }
-
-  readString(start) {
-    const quote = this.current();
-    this.advance();
-
-    let content = "";
-    let closed = false;
-
-    while (!this.isAtEnd()) {
-      const char = this.current();
-
-      if (char === quote) {
-        this.advance();
-        closed = true;
-        break;
-      }
-
-      if (char === "\n" || char === "\r") break;
-
-      if (char === "\\") {
-        this.advance();
-
-        if (this.isAtEnd()) break;
-
-        const escaped = this.current();
-        const escapeMap = {
-          n: "\n",
-          t: "\t",
-          r: "\r",
-          "\\": "\\",
-          '"': '"',
-          "'": "'"
-        };
-
-        content += Object.prototype.hasOwnProperty.call(
-          escapeMap, escaped
-        ) ? escapeMap[escaped] : escaped;
-
-        this.advance();
+        while(!this.end()&&/\s/.test(this.current()))this.advance();
+        this.add("WHITESPACE"," ",start);
         continue;
       }
 
-      content += char;
-      this.advance();
-    }
-
-    this.addToken("STRING", content, start, {
-      quote,
-      content,
-      closed
-    });
-
-    if (!closed) {
-      this.addError("문자열이 닫히지 않았습니다.", start);
-    }
-  }
-
-  readNumber(start) {
-    let raw = "";
-    let dotCount = 0;
-
-    while (!this.isAtEnd()) {
-      const char = this.current();
-
-      if (this.isDigit(char)) {
-        raw += char;
-        this.advance();
-      } else if (char === ".") {
-        dotCount++;
-        raw += char;
-        this.advance();
-      } else {
-        break;
+      if(this.source.startsWith(START,this.i)){
+        for(let j=0;j<START.length;j++)this.advance();
+        this.add("START_DELIMITER",START,start);
+        continue;
       }
-    }
 
-    if (
-      dotCount > 1 ||
-      raw.endsWith(".") ||
-      raw.startsWith(".")
-    ) {
-      this.addError("잘못된 숫자 형식입니다: " + raw, start);
-      return;
-    }
+      if(this.source.startsWith(END,this.i)){
+        for(let j=0;j<END.length;j++)this.advance();
+        this.add("END_DELIMITER",END,start);
+        continue;
+      }
 
-    const value = Number(raw);
+      if(c==="*"&&this.peek()==="*"){
+        this.advance();this.advance();
+        let closed=false;
+        while(!this.end()){
+          if(this.current()==="*"&&this.peek()==="*"){
+            this.advance();this.advance();
+            closed=true;break;
+          }
+          this.advance();
+        }
+        this.add("COMMENT","COMMENT",start);
+        if(!closed)this.error("주석이 닫히지 않았습니다.",start);
+        continue;
+      }
 
-    if (!Number.isFinite(value)) {
-      this.addError("유효하지 않은 숫자입니다: " + raw, start);
-      return;
-    }
+      if(c==='"'||c==="'"){
+        const quote=this.advance();
+        let value="",closed=false;
+        while(!this.end()){
+          const x=this.current();
+          if(x===quote){this.advance();closed=true;break}
+          if(x==="\n")break;
+          if(x==="\\"){
+            this.advance();
+            if(this.end())break;
+            const e=this.advance();
+            const map={n:"\n",t:"\t",r:"\r"};
+            value+=map[e]??e;
+          }else value+=this.advance();
+        }
+        this.add("STRING",value,start,{quote,closed});
+        if(!closed)this.error("문자열이 닫히지 않았습니다.",start);
+        continue;
+      }
 
-    this.addToken("NUMBER", value, start, { raw });
-  }
+      if(/[0-9]/.test(c)){
+        let raw="";
+        while(!this.end()&&/[0-9.]/.test(this.current()))raw+=this.advance();
+        if(!/^\d+(\.\d+)?$/.test(raw)){
+          this.error("잘못된 숫자 형식: "+raw,start);
+        }else this.add("NUMBER",Number(raw),start,{raw});
+        continue;
+      }
 
-  readWord(start) {
-    let word = "";
+      if(/[\p{L}_]/u.test(c)){
+        let word="";
+        while(!this.end()&&/[\p{L}\p{N}_]/u.test(this.current())){
+          word+=this.advance();
+        }
+        const type=KEYWORDS.has(word)?"KEYWORD":
+          FUNCTIONS.has(word)?"FUNCTION":"IDENTIFIER";
+        this.add(type,word,start);
+        continue;
+      }
 
-    while (
-      !this.isAtEnd() &&
-      this.isIdentifierPart(this.current())
-    ) {
-      word += this.current();
+      const two=c+this.peek();
+      if(["==","<=",">="].includes(two)){
+        this.advance();this.advance();
+        this.add("OPERATOR",two,start);
+        continue;
+      }
+
+      if("+-*/^=<>".includes(c)){
+        this.advance();
+        this.add("OPERATOR",c,start);
+        continue;
+      }
+
+      if("{}(),".includes(c)){
+        this.advance();
+        this.add("SYMBOL",c,start);
+        continue;
+      }
+
+      this.error("알 수 없는 문자: "+c,start);
       this.advance();
     }
 
-    let type = "IDENTIFIER";
+    const starts=this.tokens.filter(t=>t.type==="START_DELIMITER");
+    const ends=this.tokens.filter(t=>t.type==="END_DELIMITER");
 
-    if (KEYWORDS.has(word)) type = "KEYWORD";
-    else if (FUNCTIONS.has(word)) type = "FUNCTION";
+    if(starts.length!==1)this.error("시작 표시가 정확히 한 번 있어야 합니다.",{line:1,column:1,offset:0});
+    if(ends.length!==1)this.error("종료 표시가 정확히 한 번 있어야 합니다.",{line:1,column:1,offset:0});
 
-    this.addToken(type, word, start);
+    if(starts.length===1&&ends.length===1&&starts[0].offset>=ends[0].offset){
+      this.error("시작 표시가 종료 표시보다 먼저 나와야 합니다.",{line:1,column:1,offset:0});
+    }
+
+    return {tokens:this.tokens,errors:this.errors};
   }
 
-  readOperator(start) {
-    const twoChar = this.current() + this.peek();
-
-    if (["==", "<=", ">="].includes(twoChar)) {
-      this.advance();
-      this.advance();
-      this.addToken("OPERATOR", twoChar, start);
-      return true;
-    }
-
-    if (["+", "-", "*", "/", "^", "=", "<", ">"].includes(
-      this.current()
-    )) {
-      const operator = this.advance();
-      this.addToken("OPERATOR", operator, start);
-      return true;
-    }
-
-    return false;
-  }
-
-  readSymbol(start) {
-    if (!["{", "}", "(", ")", ","].includes(this.current())) {
-      return false;
-    }
-
-    const symbol = this.advance();
-    this.addToken("SYMBOL", symbol, start);
-    return true;
-  }
-
-  validateDelimiters() {
-    const starts = this.tokens.filter(
-      t => t.type === "START_DELIMITER"
-    );
-
-    const ends = this.tokens.filter(
-      t => t.type === "END_DELIMITER"
-    );
-
-    if (starts.length !== 1) {
-      this.addError(
-        "시작 표시 <-STATE cubase->는 정확히 한 번 있어야 합니다.",
-        { line: 1, column: 1, offset: 0 }
-      );
-    }
-
-    if (ends.length !== 1) {
-      this.addError(
-        "종료 표시 >-END cubase-<는 정확히 한 번 있어야 합니다.",
-        { line: 1, column: 1, offset: 0 }
-      );
-    }
-
-    if (
-      starts.length === 1 &&
-      ends.length === 1 &&
-      starts[0].offset >= ends[0].offset
-    ) {
-      this.addError(
-        "시작 표시가 종료 표시보다 먼저 나와야 합니다.",
-        { line: 1, column: 1, offset: 0 }
-      );
-    }
-  }
-
-  static tokenize(source) {
-    return new CubaseLexer(source).tokenize();
-  }
+  static tokenize(source){return new CubaseLexer(source).tokenize()}
 }
 
-/* =========================================================
-   SYNTAX HIGHLIGHT
-========================================================= */
+/* =====================================================
+   SAFE MATHEMATICAL EXPRESSION PARSER
+===================================================== */
 
-const codeInput = document.getElementById("code");
-const lineNumbers = document.getElementById("lineNumbers");
-const highlight = document.getElementById("highlight");
-const highlightCode = document.getElementById("highlightCode");
-
-function escapeHTML(text) {
-  return String(text)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function getSyntaxClass(token) {
-  switch (token.type) {
-    case "KEYWORD":
-      return "syntax-keyword";
-
-    case "FUNCTION":
-      return "syntax-function";
-
-    case "NUMBER":
-      return "syntax-number";
-
-    case "STRING":
-      return token.quote === '"'
-        ? "syntax-string"
-        : "syntax-normal";
-
-    case "IDENTIFIER":
-      return "syntax-identifier";
-
-    case "COMMENT":
-      return "syntax-comment";
-
-    case "START_DELIMITER":
-    case "END_DELIMITER":
-      return "syntax-delimiter";
-
-    default:
-      return "syntax-normal";
+class MathExpression {
+  constructor(source){
+    this.source=source.trim();
+    this.tokens=[];
+    this.i=0;
+    this.lex();
   }
-}
 
-function updateHighlight() {
-  const source = codeInput.value;
-  const result = CubaseLexer.tokenize(source);
+  lex(){
+    const re=/\s*([0-9]+(?:\.[0-9]+)?|[A-Za-z_][A-Za-z0-9_]*|==|<=|>=|[+\-*/^()=<>])/gy;
+    let pos=0;
 
-  let html = "";
-  let cursor = 0;
-
-  for (const token of result.tokens) {
-    if (token.offset > cursor) {
-      html += escapeHTML(
-        source.slice(cursor, token.offset)
-      );
+    while(pos<this.source.length){
+      re.lastIndex=pos;
+      const m=re.exec(this.source);
+      if(!m)throw new Error("수식에 사용할 수 없는 문자가 있습니다: "+this.source[pos]);
+      this.tokens.push(m[1]);
+      pos=re.lastIndex;
     }
-
-    const raw = source.slice(
-      token.offset,
-      token.endOffset
-    );
-
-    const className = getSyntaxClass(token);
-
-    html +=
-      '<span class="' + className + '">' +
-      escapeHTML(raw) +
-      '</span>';
-
-    cursor = token.endOffset;
   }
 
-  if (cursor < source.length) {
-    html += escapeHTML(source.slice(cursor));
-  }
-
-  if (source.endsWith("\n")) {
-    html += "\n";
-  }
-
-  highlightCode.innerHTML = html;
-  syncHighlightScroll();
-}
-
-function syncHighlightScroll() {
-  highlight.scrollTop = codeInput.scrollTop;
-  highlight.scrollLeft = codeInput.scrollLeft;
-}
-
-codeInput.addEventListener("input", updateHighlight);
-
-codeInput.addEventListener("scroll", syncHighlightScroll);
-
-/* =========================================================
-   CUBASE PARSER
-========================================================= */
-
-class CubaseParser {
-  constructor(tokens) {
-    this.tokens = (tokens || []).filter(
-      t => t.type !== "WHITESPACE" &&
-           t.type !== "COMMENT"
-    );
-
-    this.currentIndex = 0;
-    this.errors = [];
-    this.functionDefinitions = new Set();
-    this.functionCalls = [];
-    this.loopDepth = 0;
-  }
-
-  current() {
-    return this.tokens[this.currentIndex] ?? null;
-  }
-
-  previous() {
-    return this.tokens[this.currentIndex - 1] ?? null;
-  }
-
-  peek(distance = 1) {
-    return this.tokens[this.currentIndex + distance] ?? null;
-  }
-
-  isAtEnd() {
-    return this.current() === null;
-  }
-
-  advance() {
-    if (!this.isAtEnd()) this.currentIndex++;
-    return this.previous();
-  }
-
-  check(type, value = undefined) {
-    const t = this.current();
-
-    return !!t &&
-      t.type === type &&
-      (value === undefined || t.value === value);
-  }
-
-  match(type, value = undefined) {
-    if (!this.check(type, value)) return false;
-
-    this.advance();
-    return true;
-  }
-
-  isSymbol(value) {
-    return this.check("SYMBOL", value);
-  }
-
-  expect(type, value, message) {
-    if (this.check(type, value)) return this.advance();
-
-    this.error(
-      message || "토큰 " + (value ?? type) + "이(가) 필요합니다.",
-      this.current()
-    );
-
-    return null;
-  }
-
-  error(message, token = null) {
-    this.errors.push({
-      message,
-      line: token?.line ?? 1,
-      column: token?.column ?? 1,
-      offset: token?.offset ?? 0
-    });
-  }
-
-  expectBlockOpen(message = "블록 앞에 '{'가 필요합니다.") {
-    return this.expect("SYMBOL", "{", message);
-  }
-
-  parse() {
-    const start = this.expect(
-      "START_DELIMITER",
-      START_DELIMITER,
-      "프로그램 시작 표시가 필요합니다."
-    );
-
-    const body = [];
-
-    while (
-      !this.isAtEnd() &&
-      !this.check("END_DELIMITER")
-    ) {
-      const before = this.currentIndex;
-      const statement = this.parseStatement();
-
-      if (statement) body.push(statement);
-
-      if (this.currentIndex === before) {
-        this.error(
-          "Parser가 이 토큰을 처리하지 못했습니다.",
-          this.current()
-        );
-        this.advance();
-      }
-    }
-
-    const end = this.expect(
-      "END_DELIMITER",
-      END_DELIMITER,
-      "프로그램 종료 표시가 필요합니다."
-    );
-
-    if (!this.isAtEnd()) {
-      this.error(
-        "종료 표시 뒤에는 추가 코드가 올 수 없습니다.",
-        this.current()
-      );
-    }
-
-    for (const call of this.functionCalls) {
-      if (!this.functionDefinitions.has(call.name)) {
-        this.error(
-          "정의되지 않은 사용자 함수입니다: " + call.name,
-          call.token
-        );
-      }
-    }
-
-    return {
-      ast: {
-        type: "Program",
-        body,
-        start,
-        end
-      },
-      errors: this.errors
-    };
-  }
-
-  parseStatement() {
-    if (this.check("KEYWORD", "create")) return this.parseCreate();
-    if (this.check("KEYWORD", "change")) return this.parseChange();
-    if (this.check("KEYWORD", "repeat")) return this.parseRepeat();
-    if (this.check("KEYWORD", "excel")) return this.parseExcel();
-    if (this.check("KEYWORD", "break")) return this.parseBreak();
-    if (this.check("KEYWORD", "if")) return this.parseIf();
-    if (this.check("KEYWORD", "def")) return this.parseFunctionDefinition();
-
-    if (this.check("FUNCTION") || this.check("IDENTIFIER")) {
-      return this.parseFunctionCall();
-    }
-
-    this.error("올바른 명령문이 아닙니다.", this.current());
-    this.advance();
-    return null;
-  }
-
-  parseBlock() {
-    this.expectBlockOpen();
-
-    const body = [];
-
-    while (
-      !this.isAtEnd() &&
-      !this.isSymbol("}") &&
-      !this.check("END_DELIMITER")
-    ) {
-      const before = this.currentIndex;
-      const statement = this.parseStatement();
-
-      if (statement) body.push(statement);
-
-      if (before === this.currentIndex) this.advance();
-    }
-
-    this.expect(
-      "SYMBOL",
-      "}",
-      "블록을 닫는 '}'가 필요합니다."
-    );
-
-    return body;
-  }
-
-  parseCreate() {
-    const token = this.advance();
-
-    const name = this.expect(
-      "STRING",
-      undefined,
-      "create 뒤에 객체 이름 문자열이 필요합니다."
-    );
-
-    const body = this.parseBlock();
-    this.validateObjectBody(body, token);
-
-    return {
-      type: "CreateStatement",
-      name: name?.value ?? null,
-      body,
-      token
-    };
-  }
-
-  parseChange() {
-    const token = this.advance();
-
-    const name = this.expect(
-      "STRING",
-      undefined,
-      "change 뒤에 객체 이름 문자열이 필요합니다."
-    );
-
-    let duration = null;
-
-    if (this.check("FUNCTION", "time")) {
-      const timeCall = this.parseFunctionCall();
-      duration = timeCall.arguments[0] ?? null;
-    } else {
-      this.error(
-        "change 뒤에는 time(초)가 필요합니다.",
-        this.current()
-      );
-    }
-
-    const body = this.parseBlock();
-
-    return {
-      type: "ChangeStatement",
-      name: name?.value ?? null,
-      duration,
-      body,
-      token
-    };
-  }
-
-  parseRepeat() {
-    const token = this.advance();
-
-    this.expect("SYMBOL", "(", "repeat 뒤에 '('가 필요합니다.");
-
-    const count = this.parseExpression();
-
-    this.expect(
-      "SYMBOL",
-      ")",
-      "repeat 조건 뒤에 ')'가 필요합니다."
-    );
-
-    this.loopDepth++;
-    const body = this.parseBlock();
-    this.loopDepth--;
-
-    return {
-      type: "RepeatStatement",
-      count,
-      body,
-      token
-    };
-  }
-
-  parseExcel() {
-    const token = this.advance();
-
-    this.loopDepth++;
-    const body = this.parseBlock();
-    this.loopDepth--;
-
-    return {
-      type: "InfiniteLoopStatement",
-      body,
-      token
-    };
-  }
-
-  parseBreak() {
-    const token = this.advance();
-
-    if (this.loopDepth === 0) {
-      this.error(
-        "break는 repeat 또는 excel 안에서만 사용할 수 있습니다.",
-        token
-      );
-    }
-
-    return {
-      type: "BreakStatement",
-      token
-    };
-  }
-
-  parseIf() {
-    const token = this.advance();
-
-    this.expect("SYMBOL", "(", "if 뒤에 '('가 필요합니다.");
-
-    const condition = this.parseExpression();
-
-    this.expect(
-      "SYMBOL",
-      ")",
-      "if 조건 뒤에 ')'가 필요합니다."
-    );
-
-    const thenBody = this.parseBlock();
-
-    let elseBody = null;
-
-    if (this.match("KEYWORD", "else")) {
-      elseBody = this.parseBlock();
-    }
-
-    return {
-      type: "IfStatement",
-      condition,
-      thenBody,
-      elseBody,
-      token
-    };
-  }
-
-  parseFunctionDefinition() {
-    const token = this.advance();
-
-    const name = this.expect(
-      "IDENTIFIER",
-      undefined,
-      "def 뒤에 함수 이름이 필요합니다."
-    );
-
-    const functionName = name?.value ?? "(unknown)";
-
-    if (this.functionDefinitions.has(functionName)) {
-      this.error(
-        "함수가 중복 정의되었습니다: " + functionName,
-        name
-      );
-    }
-
-    this.functionDefinitions.add(functionName);
-
-    this.expect("SYMBOL", "(", "함수 이름 뒤에 '('가 필요합니다.");
-
-    const parameters = [];
-
-    while (!this.isAtEnd() && !this.isSymbol(")")) {
-      const parameter = this.expect(
-        "IDENTIFIER",
-        undefined,
-        "매개변수 이름이 필요합니다."
-      );
-
-      if (parameter) parameters.push(parameter.value);
-
-      if (!this.match("SYMBOL", ",")) break;
-    }
-
-    this.expect(
-      "SYMBOL",
-      ")",
-      "매개변수 목록 뒤에 ')'가 필요합니다."
-    );
-
-    const body = this.parseBlock();
-
-    return {
-      type: "FunctionDefinition",
-      name: functionName,
-      parameters,
-      body,
-      token
-    };
-  }
-
-  parseFunctionCall() {
-    const token = this.advance();
-    const name = token.value;
-    const builtIn = token.type === "FUNCTION";
-
-    if (!builtIn) {
-      this.functionCalls.push({ name, token });
-    }
-
-    if (
-      builtIn &&
-      ["shapefunction", "pathfunction", "patternfunction"].includes(name)
-    ) {
-      this.expect("SYMBOL", "(", name + " 뒤에는 '('가 필요합니다.");
-      this.expect("SYMBOL", ")", name + "은(는) 인수를 받지 않습니다.");
-      this.expectBlockOpen(name + "() 뒤에는 '{'가 필요합니다.");
-
-      return this.parseImplicitFunction(name, token);
-    }
-
-    this.expect("SYMBOL", "(", name + " 뒤에는 '('가 필요합니다.");
-
-    const args = [];
-
-    while (!this.isAtEnd() && !this.isSymbol(")")) {
-      args.push(this.parseExpression());
-
-      if (!this.match("SYMBOL", ",")) break;
-    }
-
-    this.expect("SYMBOL", ")", name + "의 ')'가 필요합니다.");
-
-    const node = {
-      type: builtIn ? "FunctionCall" : "UserFunctionCall",
-      name,
-      arguments: args,
-      token
-    };
-
-    if (builtIn) this.validateBuiltIn(node);
-
+  current(){return this.tokens[this.i]??null}
+  take(){return this.tokens[this.i++]}
+
+  parse(){
+    const node=this.expression(0);
+    if(this.current()!==null)throw new Error("수식 뒤에 불필요한 내용이 있습니다.");
     return node;
   }
 
-  parseImplicitFunction(name, token) {
-    const formulaTokens = [];
-    let depth = 1;
+  expression(min){
+    let left=this.primary();
+    const prec={"=":0,"==":0,"<":0,">":0,"<=":0,">=":0,"+":1,"-":1,"*":2,"/":2,"^":3};
 
-    while (!this.isAtEnd() && depth > 0) {
-      if (this.check("SYMBOL", "{")) {
-        depth++;
-        formulaTokens.push(this.advance());
-      } else if (this.check("SYMBOL", "}")) {
-        depth--;
-
-        if (depth > 0) {
-          formulaTokens.push(this.advance());
-        } else {
-          this.advance();
-        }
-      } else if (this.check("END_DELIMITER")) {
-        break;
-      } else {
-        formulaTokens.push(this.advance());
-      }
-    }
-
-    if (depth !== 0) {
-      this.error(name + "의 닫는 중괄호가 없습니다.", token);
-    }
-
-    const meaningful = formulaTokens.filter(
-      t => t.type !== "WHITESPACE" &&
-           t.type !== "COMMENT"
-    );
-
-    if (meaningful.length === 0) {
-      this.error(name + " 안에 수식이 없습니다.", token);
-    }
-
-    for (const t of meaningful) {
-      if (
-        t.type === "OPERATOR" &&
-        ["<", ">", "<=", ">="].includes(t.value)
-      ) {
-        this.error(
-          name + "에서는 부등호를 사용할 수 없습니다.",
-          t
-        );
-      }
-    }
-
-    this.validateFormulaTokens(meaningful, name);
-
-    const types = {
-      shapefunction: "ShapeFunction",
-      pathfunction: "PathFunction",
-      patternfunction: "PatternFunction"
-    };
-
-    return {
-      type: types[name],
-      name,
-      formula: meaningful.map(t => t.lexeme).join(""),
-      formulaTokens: meaningful,
-      token
-    };
-  }
-
-  validateFormulaTokens(tokens, name) {
-    let depth = 0;
-
-    for (const t of tokens) {
-      if (t.type === "SYMBOL" && t.value === "(") depth++;
-      if (t.type === "SYMBOL" && t.value === ")") depth--;
-
-      if (depth < 0) {
-        this.error(
-          name + " 수식의 괄호가 올바르지 않습니다.",
-          t
-        );
-        depth = 0;
-      }
-    }
-
-    if (depth !== 0) {
-      this.error(
-        name + " 수식의 괄호가 닫히지 않았습니다.",
-        tokens[0]
-      );
-    }
-  }
-
-  validateBuiltIn(node) {
-    const signatures = {
-      position: 3,
-      move: 3,
-      size: 3,
-      rotation: 2,
-      Volume: 1,
-      color: 1,
-      opacity: 1,
-      hide: 1,
-      show: 1,
-      delete: 1,
-      timestop: 1,
-      integral3D: 1,
-      FormNumber: 1,
-      plane: 0,
-      shadow: 2,
-      time: 1
-    };
-
-    const expected = signatures[node.name];
-
-    if (
-      expected !== undefined &&
-      node.arguments.length !== expected
-    ) {
-      this.error(
-        node.name + "은(는) 인수를 " + expected + "개 받아야 합니다.",
-        node.token
-      );
-    }
-
-    if (node.name === "color") {
-      const arg = node.arguments[0];
-
-      if (
-        arg?.type !== "StringLiteral" ||
-        !/^#[0-9A-Fa-f]{6}$/.test(arg.value)
-      ) {
-        this.error(
-          'color에는 "#RRGGBB" 형식의 색상 코드가 필요합니다.',
-          node.token
-        );
-      }
-    }
-
-    if (node.name === "rotation") {
-      const axis = node.arguments[0];
-
-      if (
-        axis?.type !== "Identifier" ||
-        !["X", "Y", "Z"].includes(axis.name)
-      ) {
-        this.error(
-          "rotation의 첫 번째 인수는 X, Y, Z 중 하나여야 합니다.",
-          node.token
-        );
-      }
-    }
-
-    if (node.name === "integral3D") {
-      const n = node.arguments[0];
-
-      if (
-        n?.type === "NumberLiteral" &&
-        (!Number.isInteger(n.value) || n.value < 1 || n.value > 12)
-      ) {
-        this.error(
-          "integral3D의 값은 1부터 12까지의 정수여야 합니다.",
-          node.token
-        );
-      }
-    }
-
-    if (node.name === "shadow") {
-      const strength = node.arguments[0];
-
-      if (
-        strength?.type === "NumberLiteral" &&
-        (
-          strength.value < 0 ||
-          strength.value > 10 ||
-          Math.round(strength.value * 10) !== strength.value * 10
-        )
-      ) {
-        this.error(
-          "shadow의 강도는 0부터 10까지, 소수 첫째 자리까지 허용됩니다.",
-          node.token
-        );
-      }
-    }
-  }
-
-  validateObjectBody(body, token) {
-    const calls = body.filter(n => n.type === "FunctionCall");
-
-    const hasFormNumber = calls.some(n => n.name === "FormNumber");
-    const hasVolume = calls.some(n => n.name === "Volume");
-
-    const hasImplicit = body.some(n =>
-      [
-        "ShapeFunction",
-        "PathFunction",
-        "PatternFunction"
-      ].includes(n.type)
-    );
-
-    const sizeIndex = body.findIndex(
-      n => n.type === "FunctionCall" && n.name === "size"
-    );
-
-    const integralIndex = body.findIndex(
-      n => n.type === "FunctionCall" && n.name === "integral3D"
-    );
-
-    if (integralIndex >= 0 && sizeIndex > integralIndex) {
-      this.error(
-        "integral3D를 사용한다면 size()가 먼저 나와야 합니다.",
-        body[integralIndex].token
-      );
-    }
-
-    if (integralIndex >= 0 && sizeIndex < 0) {
-      this.error(
-        "integral3D 앞에는 size()가 필요합니다.",
-        body[integralIndex].token
-      );
-    }
-
-    if (hasFormNumber && (hasVolume || hasImplicit)) {
-      this.error(
-        "FormNumber를 사용할 때는 Volume 및 암시적 함수와 함께 사용할 수 없습니다.",
-        token
-      );
-    }
-  }
-
-  parseExpression(minPrecedence = 0) {
-    let left = this.parseUnary();
-
-    const precedence = {
-      "==": 1,
-      "<": 1,
-      ">": 1,
-      "<=": 1,
-      ">=": 1,
-      "+": 2,
-      "-": 2,
-      "*": 3,
-      "/": 3,
-      "^": 4
-    };
-
-    while (
-      this.check("OPERATOR") &&
-      (precedence[this.current().value] ?? -1) >= minPrecedence
-    ) {
-      const operator = this.advance();
-      const p = precedence[operator.value];
-
-      const right = this.parseExpression(
-        operator.value === "^" ? p : p + 1
-      );
-
-      left = {
-        type: "BinaryExpression",
-        operator: operator.value,
-        left,
-        right,
-        token: operator
-      };
+    while(this.current()!==null&&(prec[this.current()]??-1)>=min){
+      const op=this.take();
+      const p=prec[op];
+      const right=this.expression(p+(op==="^"?0:1));
+      left={type:"binary",op,left,right};
     }
 
     return left;
   }
 
-  parseUnary() {
-    if (
-      this.check("OPERATOR", "-") ||
-      this.check("OPERATOR", "+")
-    ) {
-      const operator = this.advance();
+  primary(){
+    const t=this.take();
+    if(t===null)throw new Error("수식이 끝났습니다.");
 
-      return {
-        type: "UnaryExpression",
-        operator: operator.value,
-        argument: this.parseUnary(),
-        token: operator
-      };
+    if(t==="+"||t==="-"){
+      return {type:"unary",op:t,value:this.primary()};
     }
 
-    return this.parsePrimary();
-  }
-
-  parsePrimary() {
-    if (this.match("NUMBER")) {
-      return {
-        type: "NumberLiteral",
-        value: this.previous().value,
-        token: this.previous()
-      };
-    }
-
-    if (this.match("STRING")) {
-      return {
-        type: "StringLiteral",
-        value: this.previous().value,
-        token: this.previous()
-      };
-    }
-
-    if (this.match("IDENTIFIER")) {
-      return {
-        type: "Identifier",
-        name: this.previous().value,
-        token: this.previous()
-      };
-    }
-
-    if (this.match("SYMBOL", "(")) {
-      const expression = this.parseExpression();
-
-      this.expect(
-        "SYMBOL",
-        ")",
-        "수식의 ')'가 필요합니다."
-      );
-
-      return {
-        type: "GroupingExpression",
-        expression
-      };
-    }
-
-    this.error("수식이 올바르지 않습니다.", this.current());
-
-    const bad = this.advance();
-
-    return {
-      type: "InvalidExpression",
-      token: bad
-    };
-  }
-
-  static parse(sourceOrTokens) {
-    let lexical;
-
-    if (typeof sourceOrTokens === "string") {
-      lexical = CubaseLexer.tokenize(sourceOrTokens);
-    } else {
-      lexical = {
-        tokens: sourceOrTokens || [],
-        errors: []
-      };
-    }
-
-    const parser = new CubaseParser(lexical.tokens);
-    const parsed = parser.parse();
-
-    return {
-      ast: parsed.ast,
-      errors: [...lexical.errors, ...parsed.errors],
-      tokens: lexical.tokens
-    };
-  }
-}
-
-/* =========================================================
-   CUBASE INTERPRETER
-========================================================= */
-
-class CubaseInterpreter {
-  constructor(options = {}) {
-    this.objects = new Map();
-    this.functions = new Map();
-    this.variables = new Map();
-    this.events = [];
-
-    this.currentObject = null;
-    this.maxIterations = options.maxIterations ?? 10000;
-    this.maxCallDepth = options.maxCallDepth ?? 100;
-
-    this.loopDepth = 0;
-    this.callDepth = 0;
-  }
-
-  error(message, node = null) {
-    const token = node?.token;
-    const e = new Error(message);
-
-    e.line = token?.line ?? 1;
-    e.column = token?.column ?? 1;
-
-    throw e;
-  }
-
-  clone(value) {
-    if (value === null || typeof value !== "object") {
+    if(t==="("){
+      const value=this.expression(0);
+      if(this.take()!==")")throw new Error("닫는 괄호가 필요합니다.");
       return value;
     }
 
-    if (Array.isArray(value)) {
-      return value.map(v => this.clone(v));
-    }
+    if(/^\d/.test(t))return {type:"number",value:Number(t)};
 
-    const result = {};
+    if(/^[A-Za-z_]/.test(t))return {type:"variable",name:t};
 
-    for (const key of Object.keys(value)) {
-      result[key] = this.clone(value[key]);
-    }
+    throw new Error("수식 토큰이 올바르지 않습니다: "+t);
+  }
+}
 
-    return result;
+function evaluateMath(node,vars){
+  if(node.type==="number")return node.value;
+  if(node.type==="variable"){
+    if(!(node.name in vars))throw new Error("정의되지 않은 수식 변수: "+node.name);
+    return vars[node.name];
   }
 
-  number(value, name, node) {
-    if (typeof value !== "number" || !Number.isFinite(value)) {
-      this.error(name + "에는 유효한 숫자가 필요합니다.", node);
-    }
-
-    return value;
+  if(node.type==="unary"){
+    const v=evaluateMath(node.value,vars);
+    return node.op==="-"?-v:v;
   }
 
-  getObject(name, node) {
-    if (typeof name !== "string" || !this.objects.has(name)) {
-      this.error("존재하지 않는 객체입니다: " + name, node);
-    }
+  const a=evaluateMath(node.left,vars);
+  const b=evaluateMath(node.right,vars);
+  let r;
 
-    return this.objects.get(name);
+  switch(node.op){
+    case "+":r=a+b;break;
+    case "-":r=a-b;break;
+    case "*":r=a*b;break;
+    case "/":r=b===0?NaN:a/b;break;
+    case "^":r=a**b;break;
+    case "=":
+    case "==":r=a-b;break;
+    case "<":r=a<b?1:0;break;
+    case ">":r=a>b?1:0;break;
+    case "<=":r=a<=b?1:0;break;
+    case ">=":r=a>=b?1:0;break;
+    default:throw new Error("알 수 없는 연산자");
   }
 
-  async run(input) {
-    const result = input?.ast ? input : null;
-    const ast = result ? result.ast : input;
+  return r;
+}
 
-    if (result?.errors?.length) {
-      throw new Error("문법 오류가 있어 실행할 수 없습니다.");
-    }
+function compileEquation(source){
+  const parts=source.split("=");
+  if(parts.length!==2)throw new Error("수식에는 등호가 정확히 하나 필요합니다.");
+  const left=new MathExpression(parts[0]).parse();
+  const right=new MathExpression(parts[1]).parse();
 
-    if (!ast || ast.type !== "Program") {
-      throw new Error("올바른 Cubase AST가 아닙니다.");
-    }
+  return vars=>{
+    const a=evaluateMath(left,vars);
+    const b=evaluateMath(right,vars);
+    return a-b;
+  };
+}
 
-    this.objects.clear();
-    this.functions.clear();
-    this.variables.clear();
-    this.events = [];
+/* =====================================================
+   PARSER
+===================================================== */
 
-    this.currentObject = null;
-    this.loopDepth = 0;
-    this.callDepth = 0;
-
-    for (const node of ast.body) {
-      if (node.type === "FunctionDefinition") {
-        this.functions.set(node.name, node);
-      }
-    }
-
-    await this.executeBlock(ast.body);
-
-    return {
-      objects: Array.from(this.objects.values()).map(
-        object => this.clone(object)
-      ),
-      events: this.clone(this.events)
-    };
+class CubaseParser {
+  constructor(tokens,source){
+    this.tokens=tokens.filter(t=>t.type!=="WHITESPACE"&&t.type!=="COMMENT");
+    this.source=source;
+    this.i=0;
+    this.errors=[];
   }
 
-  async executeBlock(body = []) {
-    for (const node of body) {
-      await this.execute(node);
-    }
+  current(){return this.tokens[this.i]??null}
+  peek(n=1){return this.tokens[this.i+n]??null}
+  advance(){return this.tokens[this.i++]}
+  check(type,value){return !!this.current()&&this.current().type===type&&(value===undefined||this.current().value===value)}
+  match(type,value){if(this.check(type,value)){return this.advance()}return null}
+
+  expect(type,value,msg){
+    if(this.check(type,value))return this.advance();
+    this.error(msg||"필요한 토큰이 없습니다.",this.current());
+    return null;
   }
 
-  async execute(node) {
-    if (!node) return;
-
-    switch (node.type) {
-      case "CreateStatement":
-        return this.createObject(node);
-
-      case "ChangeStatement":
-        return this.changeObject(node);
-
-      case "RepeatStatement":
-        return this.repeat(node);
-
-      case "InfiniteLoopStatement":
-        return this.excel(node);
-
-      case "BreakStatement":
-        if (this.loopDepth === 0) {
-          this.error("break는 반복문 안에서만 사용할 수 있습니다.", node);
-        }
-        throw { cubaseBreak: true };
-
-      case "IfStatement":
-        return this.executeIf(node);
-
-      case "FunctionDefinition":
-        return;
-
-      case "FunctionCall":
-        return this.callBuiltIn(node);
-
-      case "UserFunctionCall":
-        return this.callUserFunction(node);
-
-      case "ShapeFunction":
-      case "PathFunction":
-      case "PatternFunction":
-        return this.setImplicitFunction(node);
-
-      default:
-        this.error("지원하지 않는 AST 노드: " + node.type, node);
-    }
+  error(message,t){
+    this.errors.push({message,line:t?.line??1,column:t?.column??1,offset:t?.offset??0});
   }
 
-  async createObject(node) {
-    const name = node.name;
+  parse(){
+    this.expect("START_DELIMITER",START,"시작 표시가 필요합니다.");
+    const body=[];
 
-    if (!name) this.error("객체 이름이 필요합니다.", node);
-
-    if (this.objects.has(name)) {
-      this.error("이미 존재하는 객체입니다: " + name, node);
+    while(this.current()&&!this.check("END_DELIMITER")){
+      const before=this.i;
+      const node=this.statement();
+      if(node)body.push(node);
+      if(before===this.i)this.advance();
     }
 
-    const object = {
-      name,
-      position: [0, 0, 0],
-      size: [1, 1, 1],
-      rotation: {
-        axis: "Z",
-        angle: 0
-      },
-      volume: null,
-      color: "#FFFFFF",
-      opacity: 1,
-      visible: true,
-      geometry: null,
-      shadow: null,
-      functions: {},
-      transition: null
-    };
+    this.expect("END_DELIMITER",END,"종료 표시가 필요합니다.");
 
-    this.objects.set(name, object);
+    if(this.current())this.error("종료 표시 뒤에는 코드가 올 수 없습니다.",this.current());
 
-    const previous = this.currentObject;
-    this.currentObject = object;
-
-    this.events.push({
-      type: "create",
-      name
-    });
-
-    try {
-      await this.executeBlock(node.body);
-    } finally {
-      this.currentObject = previous;
-    }
+    return {ast:{type:"Program",body},errors:this.errors};
   }
 
-  async changeObject(node) {
-    const object = this.getObject(node.name, node);
-
-    const duration = this.number(
-      this.evaluate(node.duration),
-      "change time",
-      node
-    );
-
-    if (duration < 0) {
-      this.error("변경 시간은 음수일 수 없습니다.", node);
-    }
-
-    const before = this.clone(object);
-    const previous = this.currentObject;
-
-    this.currentObject = object;
-
-    try {
-      await this.executeBlock(node.body);
-    } finally {
-      this.currentObject = previous;
-    }
-
-    const after = this.clone(object);
-
-    object.transition = {
-      duration,
-      from: before,
-      to: after
-    };
-
-    this.events.push({
-      type: "change",
-      name: node.name,
-      duration,
-      from: before,
-      to: after
-    });
+  statement(){
+    if(this.check("KEYWORD","create"))return this.create();
+    if(this.check("KEYWORD","change"))return this.change();
+    if(this.check("KEYWORD","repeat"))return this.repeat();
+    if(this.check("KEYWORD","excel"))return this.excel();
+    if(this.check("KEYWORD","break")){const t=this.advance();return {type:"Break",token:t}}
+    if(this.check("KEYWORD","if"))return this.ifStatement();
+    if(this.check("FUNCTION")||this.check("IDENTIFIER"))return this.call();
+    this.error("올바르지 않은 명령문입니다.",this.current());
+    return null;
   }
 
-  async repeat(node) {
-    const count = this.number(
-      this.evaluate(node.count),
-      "repeat",
-      node
-    );
-
-    if (!Number.isInteger(count) || count < 0) {
-      this.error("repeat 횟수는 0 이상의 정수여야 합니다.", node);
+  block(){
+    this.expect("SYMBOL","{","블록을 여는 '{'가 필요합니다.");
+    const body=[];
+    while(this.current()&&!this.check("SYMBOL","}")&&!this.check("END_DELIMITER")){
+      const before=this.i;
+      const n=this.statement();
+      if(n)body.push(n);
+      if(before===this.i)this.advance();
     }
-
-    if (count > this.maxIterations) {
-      this.error("repeat 반복 횟수가 너무 큽니다.", node);
-    }
-
-    this.loopDepth++;
-
-    try {
-      for (let i = 0; i < count; i++) {
-        try {
-          await this.executeBlock(node.body);
-        } catch (e) {
-          if (e?.cubaseBreak) break;
-          throw e;
-        }
-      }
-    } finally {
-      this.loopDepth--;
-    }
+    this.expect("SYMBOL","}","블록을 닫는 '}'가 필요합니다.");
+    return body;
   }
 
-  async excel(node) {
-    this.loopDepth++;
+  create(){
+    const token=this.advance();
+    const name=this.expect("STRING",undefined,"객체 이름 문자열이 필요합니다.");
+    const body=this.block();
+    return {type:"Create",name:name?.value,body,token};
+  }
 
-    try {
-      for (let i = 0; i < this.maxIterations; i++) {
-        try {
-          await this.executeBlock(node.body);
-        } catch (e) {
-          if (e?.cubaseBreak) return;
-          throw e;
+  change(){
+    const token=this.advance();
+    const name=this.expect("STRING",undefined,"객체 이름이 필요합니다.");
+    const time=this.call();
+    const body=this.block();
+    return {type:"Change",name:name?.value,time,body,token};
+  }
+
+  repeat(){
+    const token=this.advance();
+    this.expect("SYMBOL","(","repeat 뒤에 '('가 필요합니다.");
+    const count=this.expression();
+    this.expect("SYMBOL",")","repeat 뒤에 ')'가 필요합니다.");
+    return {type:"Repeat",count,body:this.block(),token};
+  }
+
+  excel(){
+    const token=this.advance();
+    return {type:"Excel",body:this.block(),token};
+  }
+
+  ifStatement(){
+    const token=this.advance();
+    this.expect("SYMBOL","(","if 뒤에 '('가 필요합니다.");
+    const condition=this.expression();
+    this.expect("SYMBOL",")","if 뒤에 ')'가 필요합니다.");
+    const yes=this.block();
+    let no=null;
+    if(this.match("KEYWORD","else"))no=this.block();
+    return {type:"If",condition,yes,no,token};
+  }
+
+  expression(){
+    const t=this.advance();
+    if(!t)return {type:"number",value:0};
+
+    if(t.type==="NUMBER")return {type:"number",value:t.value};
+    if(t.type==="STRING")return {type:"string",value:t.value};
+    if(t.type==="IDENTIFIER")return {type:"variable",name:t.value};
+
+    if(t.type==="OPERATOR"&&(t.value==="-"||t.value==="+")){
+      const v=this.expression();
+      return {type:"unary",op:t.value,value:v};
+    }
+
+    if(t.type==="SYMBOL"&&t.value==="("){
+      const v=this.expression();
+      this.expect("SYMBOL",")","괄호가 닫히지 않았습니다.");
+      return v;
+    }
+
+    this.error("잘못된 인수입니다.",t);
+    return {type:"number",value:0};
+  }
+
+  call(){
+    const token=this.advance();
+    const name=token.value;
+
+    if(["shapefunction","pathfunction","patternfunction"].includes(name)){
+      this.expect("SYMBOL","(",name+" 뒤에 '('가 필요합니다.");
+      this.expect("SYMBOL",")",name+"은 인수를 받지 않습니다.");
+      this.expect("SYMBOL","{",name+" 뒤에 '{'가 필요합니다.");
+
+      const open=this.previousOffset();
+      let depth=1;
+      let close=null;
+
+      while(this.current()&&depth>0){
+        const t=this.advance();
+        if(t.type==="SYMBOL"&&t.value==="{")depth++;
+        if(t.type==="SYMBOL"&&t.value==="}"){
+          depth--;
+          if(depth===0)close=t.offset;
         }
       }
 
-      this.error(
-        "excel 반복 안전 한도에 도달했습니다.",
-        node
-      );
-    } finally {
-      this.loopDepth--;
-    }
-  }
-
-  async executeIf(node) {
-    const condition = this.evaluate(node.condition);
-
-    if (condition) {
-      await this.executeBlock(node.thenBody);
-    } else if (node.elseBody) {
-      await this.executeBlock(node.elseBody);
-    }
-  }
-
-  async callUserFunction(node) {
-    const fn = this.functions.get(node.name);
-
-    if (!fn) {
-      this.error("정의되지 않은 함수: " + node.name, node);
-    }
-
-    if (this.callDepth >= this.maxCallDepth) {
-      this.error("함수 호출 깊이 제한 초과", node);
-    }
-
-    const args = node.arguments.map(
-      arg => this.evaluate(arg)
-    );
-
-    if (args.length !== fn.parameters.length) {
-      this.error("함수 인수 개수가 올바르지 않습니다.", node);
-    }
-
-    const previousVariables = this.variables;
-    this.variables = new Map(previousVariables);
-
-    this.callDepth++;
-
-    try {
-      fn.parameters.forEach((parameter, index) => {
-        this.variables.set(parameter, args[index]);
-      });
-
-      await this.executeBlock(fn.body);
-    } finally {
-      this.variables = previousVariables;
-      this.callDepth--;
-    }
-  }
-
-  async callBuiltIn(node) {
-    const name = node.name;
-
-    const args = node.arguments.map(
-      arg => this.evaluate(arg)
-    );
-
-    const objectFunctions = [
-      "position", "move", "size", "rotation",
-      "Volume", "color", "opacity",
-      "integral3D", "FormNumber", "shadow"
-    ];
-
-    if (objectFunctions.includes(name) && !this.currentObject) {
-      this.error(name + "은 객체 안에서 사용해야 합니다.", node);
-    }
-
-    const object = this.currentObject;
-
-    switch (name) {
-      case "position": {
-        const values = args.map(
-          v => this.number(v, name, node)
-        );
-
-        this.checkCoordinatePrecision(values, node);
-        object.position = values;
-        break;
+      if(depth!==0){
+        this.error(name+"의 닫는 중괄호가 없습니다.",token);
+        return null;
       }
 
-      case "move": {
-        const values = args.map(
-          v => this.number(v, name, node)
-        );
+      const formula=this.source.slice(open,close).trim();
 
-        this.checkCoordinatePrecision(values, node);
+      if(!formula)this.error(name+" 안에 수식이 없습니다.",token);
 
-        object.position = object.position.map(
-          (v, i) => v + values[i]
-        );
-        break;
-      }
+      let color=null;
 
-      case "size":
-        object.size = args.map(
-          v => this.number(v, name, node)
-        );
-        break;
+      if(name==="patternfunction"){
+        const comma=this.current();
 
-      case "rotation":
-        if (!["X", "Y", "Z"].includes(args[0])) {
-          this.error("회전축은 X, Y, Z 중 하나여야 합니다.", node);
-        }
+        if(!comma||comma.type!=="SYMBOL"||comma.value!==","){
+          this.error("patternfunction 뒤에는 쉼표와 색상이 필요합니다.",this.current()||token);
+        }else{
+          this.advance();
+          const colorToken=this.current();
+          const gap=colorToken?this.source.slice(comma.endOffset,colorToken.offset):"";
 
-        object.rotation = {
-          axis: args[0],
-          angle: this.number(args[1], name, node)
-        };
-        break;
+          if(!/^\s+$/.test(gap)){
+            this.error("쉼표 뒤에는 반드시 공백이 필요합니다.",comma);
+          }
 
-      case "Volume":
-        object.volume = this.number(args[0], name, node);
-        break;
+          const c=this.expect("STRING",undefined,'쉼표 뒤에 "#RRGGBB" 색상이 필요합니다.');
 
-      case "color":
-        if (
-          typeof args[0] !== "string" ||
-          !/^#[0-9A-Fa-f]{6}$/.test(args[0])
-        ) {
-          this.error("올바른 HEX 색상 코드가 아닙니다.", node);
-        }
-
-        object.color = args[0];
-        break;
-
-      case "opacity":
-        object.opacity = this.number(args[0], name, node);
-        break;
-
-      case "integral3D": {
-        const n = this.number(args[0], name, node);
-
-        if (!Number.isInteger(n) || n < 1 || n > 12) {
-          this.error("integral3D는 1~12만 사용할 수 있습니다.", node);
-        }
-
-        object.geometry = {
-          type: "integral3D",
-          number: n
-        };
-        break;
-      }
-
-      case "FormNumber":
-        object.geometry = {
-          type: "FormNumber",
-          number: this.number(args[0], name, node)
-        };
-        break;
-
-      case "shadow": {
-        const strength = this.number(args[0], name, node);
-        const angle = this.number(args[1], name, node);
-
-        if (
-          strength < 0 ||
-          strength > 10 ||
-          Math.round(strength * 10) !== strength * 10
-        ) {
-          this.error(
-            "shadow 강도는 0~10, 소수 첫째 자리까지 가능합니다.",
-            node
-          );
-        }
-
-        object.shadow = { strength, angle };
-        break;
-      }
-
-      case "hide":
-        this.getObject(args[0], node).visible = false;
-        break;
-
-      case "show":
-        this.getObject(args[0], node).visible = true;
-        break;
-
-      case "delete":
-        this.getObject(args[0], node);
-        this.objects.delete(args[0]);
-        break;
-
-      case "plane":
-        this.events.push({ type: "plane" });
-        break;
-
-      case "timestop": {
-        const seconds = this.number(args[0], name, node);
-
-        if (seconds < 0) {
-          this.error("대기 시간은 음수일 수 없습니다.", node);
-        }
-
-        await new Promise(resolve =>
-          setTimeout(resolve, seconds * 1000)
-        );
-        break;
-      }
-
-      case "time":
-        return this.number(args[0], name, node);
-
-      default:
-        this.error("지원하지 않는 함수: " + name, node);
-    }
-
-    this.events.push({
-      type: "function",
-      name,
-      arguments: args,
-      object: object?.name ?? null
-    });
-  }
-
-  checkCoordinatePrecision(values, node) {
-    for (const value of values) {
-      if (Math.round(value * 10) !== value * 10) {
-        this.error(
-          "position과 move는 소수 첫째 자리까지만 허용됩니다.",
-          node
-        );
-      }
-    }
-  }
-
-  setImplicitFunction(node) {
-    if (!this.currentObject) {
-      this.error(node.name + "은 객체 안에서 사용해야 합니다.", node);
-    }
-
-    this.currentObject.functions[node.type] = {
-      name: node.name,
-      formula: node.formula,
-      formulaTokens: node.formulaTokens
-    };
-
-    this.events.push({
-      type: "implicit-function",
-      name: node.name,
-      object: this.currentObject.name,
-      formula: node.formula
-    });
-  }
-
-  evaluate(node) {
-    if (node == null) return null;
-
-    if (
-      typeof node === "number" ||
-      typeof node === "string" ||
-      typeof node === "boolean"
-    ) {
-      return node;
-    }
-
-    switch (node.type) {
-      case "NumberLiteral":
-        return node.value;
-
-      case "StringLiteral":
-        return node.value;
-
-      case "Identifier":
-        if (this.variables.has(node.name)) {
-          return this.variables.get(node.name);
-        }
-
-        if (["X", "Y", "Z"].includes(node.name)) {
-          return node.name;
-        }
-
-        this.error("정의되지 않은 변수: " + node.name, node);
-        break;
-
-      case "GroupingExpression":
-        return this.evaluate(node.expression);
-
-      case "UnaryExpression": {
-        const value = this.evaluate(node.argument);
-
-        if (node.operator === "-") return -value;
-        if (node.operator === "+") return +value;
-
-        this.error("알 수 없는 단항 연산자입니다.", node);
-        break;
-      }
-
-      case "BinaryExpression": {
-        const left = this.evaluate(node.left);
-        const right = this.evaluate(node.right);
-
-        let result;
-
-        switch (node.operator) {
-          case "+":
-            result = left + right;
-            break;
-
-          case "-":
-            result = left - right;
-            break;
-
-          case "*":
-            result = left * right;
-            break;
-
-          case "/":
-            if (right === 0) {
-              this.error("0으로 나눌 수 없습니다.", node);
+          if(c){
+            color=c.value;
+            if(!/^#[0-9A-Fa-f]{6}$/.test(color)){
+              this.error('패턴 색상은 "#RRGGBB" 형식이어야 합니다.',c);
             }
-
-            result = left / right;
-            break;
-
-          case "^":
-            result = left ** right;
-            break;
-
-          case "==":
-          case "=":
-            result = left === right;
-            break;
-
-          case "<":
-            result = left < right;
-            break;
-
-          case ">":
-            result = left > right;
-            break;
-
-          case "<=":
-            result = left <= right;
-            break;
-
-          case ">=":
-            result = left >= right;
-            break;
-
-          default:
-            this.error("알 수 없는 연산자: " + node.operator, node);
+          }
         }
-
-        if (
-          typeof result === "number" &&
-          !Number.isFinite(result)
-        ) {
-          this.error("수식 결과가 유효하지 않습니다.", node);
-        }
-
-        return result;
       }
 
-      case "InvalidExpression":
-        this.error("잘못된 수식입니다.", node);
-        break;
+      return {type:name,formula,color,token};
+    }
 
-      default:
-        this.error(
-          "지원하지 않는 수식 노드: " + node.type,
-          node
-        );
+    this.expect("SYMBOL","(",name+" 뒤에 '('가 필요합니다.");
+    const args=[];
+
+    while(this.current()&&!this.check("SYMBOL",")")){
+      args.push(this.expression());
+      if(!this.match("SYMBOL",","))break;
+    }
+
+    this.expect("SYMBOL",")",name+" 뒤에 ')'가 필요합니다.");
+
+    return {type:"Call",name,args,token};
+  }
+
+  previousOffset(){
+    return this.current()?.offset??0;
+  }
+
+  static parse(source){
+    const lex=CubaseLexer.tokenize(source);
+    const parser=new CubaseParser(lex.tokens,source);
+    const parsed=parser.parse();
+    return {ast:parsed.ast,errors:[...lex.errors,...parsed.errors]};
+  }
+}
+
+/* =====================================================
+   INTERPRETER
+===================================================== */
+
+class CubaseInterpreter {
+  constructor(){
+    this.objects=new Map();
+    this.current=null;
+  }
+
+  value(n){
+    if(!n)return null;
+    if(n.type==="number"||n.type==="string")return n.value;
+    if(n.type==="variable"){
+      if(["X","Y","Z"].includes(n.name))return n.name;
+      throw new Error("정의되지 않은 변수: "+n.name);
+    }
+    if(n.type==="unary"){
+      const v=this.value(n.value);
+      return n.op==="-"?-v:+v;
+    }
+    return null;
+  }
+
+  async run(ast){
+    this.objects.clear();
+    for(const node of ast.body)await this.execute(node);
+    return [...this.objects.values()];
+  }
+
+  async execute(node){
+    if(node.type==="Create"){
+      if(!node.name)throw new Error("객체 이름이 필요합니다.");
+      if(this.objects.has(node.name))throw new Error("이미 존재하는 객체입니다: "+node.name);
+
+      const obj={
+        name:node.name,
+        position:[0,0,0],
+        size:[1,1,1],
+        rotation:{axis:"Z",angle:0},
+        color:"#FFFFFF",
+        opacity:1,
+        visible:true,
+        geometry:null,
+        shadow:null,
+        functions:{}
+      };
+
+      this.objects.set(node.name,obj);
+      const old=this.current;
+      this.current=obj;
+
+      try{
+        for(const n of node.body)await this.execute(n);
+      }finally{
+        this.current=old;
+      }
+      return;
+    }
+
+    if(node.type==="Change"){
+      const obj=this.objects.get(node.name);
+      if(!obj)throw new Error("존재하지 않는 객체: "+node.name);
+      const old=this.current;
+      this.current=obj;
+      try{
+        for(const n of node.body)await this.execute(n);
+      }finally{
+        this.current=old;
+      }
+      return;
+    }
+
+    if(node.type==="Repeat"){
+      const count=this.value(node.count);
+      if(!Number.isInteger(count)||count<0||count>1000)throw new Error("repeat 횟수는 0~1000의 정수여야 합니다.");
+      for(let i=0;i<count;i++){
+        for(const n of node.body)await this.execute(n);
+      }
+      return;
+    }
+
+    if(node.type==="Excel"){
+      throw new Error("excel은 무한 반복이므로 현재 미리보기 실행에서는 제한됩니다.");
+    }
+
+    if(node.type==="Break")throw new Error("break의 반복문 처리가 필요합니다.");
+
+    if(node.type==="If"){
+      throw new Error("현재 if 조건식은 이 실행기에서 아직 지원하지 않습니다.");
+    }
+
+    if(["shapefunction","pathfunction","patternfunction"].includes(node.type)){
+      if(!this.current)throw new Error(node.type+"은 객체 안에서 사용해야 합니다.");
+      this.current.functions[node.type]={
+        formula:node.formula,
+        color:node.color
+      };
+      return;
+    }
+
+    if(node.type==="Call"){
+      if(!this.current&&["position","move","size","rotation","Volume","color","opacity","integral3D","FormNumber","shadow"].includes(node.name)){
+        throw new Error(node.name+"은 객체 안에서 사용해야 합니다.");
+      }
+
+      const a=node.args.map(v=>this.value(v));
+      const o=this.current;
+
+      switch(node.name){
+        case "position":
+          if(a.length!==3)throw new Error("position은 인수 3개가 필요합니다.");
+          o.position=a.map(Number);
+          break;
+
+        case "move":
+          if(a.length!==3)throw new Error("move는 인수 3개가 필요합니다.");
+          o.position=o.position.map((v,i)=>v+Number(a[i]));
+          break;
+
+        case "size":
+          if(a.length!==3)throw new Error("size는 인수 3개가 필요합니다.");
+          o.size=a.map(Number);
+          break;
+
+        case "rotation":
+          if(a.length!==2||!["X","Y","Z"].includes(a[0]))throw new Error("rotation(axis, angle) 형식이 필요합니다.");
+          o.rotation={axis:a[0],angle:Number(a[1])};
+          break;
+
+        case "Volume":
+          o.volume=Number(a[0]);
+          break;
+
+        case "color":
+          if(!/^#[0-9A-Fa-f]{6}$/.test(a[0]))throw new Error("올바른 HEX 색상이 아닙니다.");
+          o.color=a[0];
+          break;
+
+        case "opacity":
+          o.opacity=Number(a[0]);
+          if(o.opacity<0||o.opacity>1)throw new Error("opacity는 0~1이어야 합니다.");
+          break;
+
+        case "integral3D":
+          if(!Number.isInteger(a[0])||a[0]<1||a[0]>12)throw new Error("integral3D는 1~12만 가능합니다.");
+          o.geometry={type:"integral3D",number:a[0]};
+          break;
+
+        case "FormNumber":
+          o.geometry={type:"FormNumber",number:a[0]};
+          break;
+
+        case "shadow":
+          if(a[0]<0||a[0]>10||Math.round(a[0]*10)!==a[0]*10)throw new Error("shadow 강도는 0~10, 소수 첫째 자리까지입니다.");
+          o.shadow={strength:a[0],angle:a[1]};
+          break;
+
+        case "hide":
+          this.objects.get(a[0]).visible=false;
+          break;
+
+        case "show":
+          this.objects.get(a[0]).visible=true;
+          break;
+
+        case "delete":
+          this.objects.delete(a[0]);
+          break;
+
+        case "plane":
+          break;
+
+        case "timestop":
+          await new Promise(resolve=>setTimeout(resolve,Math.min(Number(a[0])*1000,1000)));
+          break;
+
+        case "time":
+          return Number(a[0]);
+
+        default:
+          throw new Error("지원하지 않는 함수: "+node.name);
+      }
     }
   }
-
-  static async run(ast, options = {}) {
-    const interpreter = new CubaseInterpreter(options);
-    return interpreter.run(ast);
-  }
 }
 
-/* =========================================================
-   THREE.JS RENDERER
-========================================================= */
+/* =====================================================
+   THREE.JS SCENE
+===================================================== */
 
-const previewCanvas = document.getElementById("previewCanvas");
-const previewStatus = document.getElementById("previewStatus");
+const scene=new THREE.Scene();
+scene.background=new THREE.Color("#111a2a");
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color("#111a2a");
+const camera=new THREE.PerspectiveCamera(45,1,0.1,1000);
+camera.position.set(7,6,9);
+camera.lookAt(0,0,0);
 
-const camera = new THREE.PerspectiveCamera(
-  45,
-  1,
-  0.1,
-  1000
-);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+previewCanvas.insertBefore(renderer.domElement,previewStatus);
 
-camera.position.set(7, 6, 9);
-camera.lookAt(0, 0, 0);
+scene.add(new THREE.AmbientLight(0xffffff,.65));
 
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  alpha: false
-});
+const light=new THREE.DirectionalLight(0xffffff,1.5);
+light.position.set(5,8,6);
+light.castShadow=true;
+scene.add(light);
 
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-previewCanvas.insertBefore(
-  renderer.domElement,
-  previewStatus
-);
-
-scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-
-const directionalLight = new THREE.DirectionalLight(
-  0xffffff,
-  1.5
-);
-
-directionalLight.position.set(5, 8, 6);
-directionalLight.castShadow = true;
-scene.add(directionalLight);
-
-const grid = new THREE.GridHelper(
-  20,
-  20,
-  0x526987,
-  0x293b54
-);
-
+const grid=new THREE.GridHelper(20,20,0x526987,0x293b54);
 scene.add(grid);
+scene.add(new THREE.AxesHelper(3));
 
-const axes = new THREE.AxesHelper(3);
-scene.add(axes);
+const rendered=[];
 
-const renderedObjects = new Map();
-
-let animationFrame = null;
-let lastRenderTime = 0;
-
-function resizeRenderer() {
-  const width = Math.max(1, previewCanvas.clientWidth);
-  const height = Math.max(1, previewCanvas.clientHeight);
-
-  camera.aspect = width / height;
+function resizeRenderer(){
+  const w=Math.max(1,previewCanvas.clientWidth);
+  const h=Math.max(1,previewCanvas.clientHeight);
+  camera.aspect=w/h;
   camera.updateProjectionMatrix();
-
-  renderer.setSize(width, height, false);
+  renderer.setSize(w,h,false);
 }
 
-const resizeObserver = new ResizeObserver(resizeRenderer);
-resizeObserver.observe(previewCanvas);
+new ResizeObserver(resizeRenderer).observe(previewCanvas);
 resizeRenderer();
 
-function makeGeometry(data) {
-  if (data.geometry?.type === "integral3D") {
-    const n = data.geometry.number;
+function geometryFor(data){
+  const n=data.geometry?.number;
 
-    switch (n) {
-      case 1:
-        return new THREE.BoxGeometry(1, 1, 1);
-
-      case 2:
-        return new THREE.ConeGeometry(0.7, 1, 3);
-
-      case 3:
-        return new THREE.ConeGeometry(0.7, 1, 4);
-
-      case 4:
-        return new THREE.ConeGeometry(0.7, 1, 5);
-
-      case 5:
-        return new THREE.ConeGeometry(0.7, 1, 6);
-
-      case 6:
-        return new THREE.CylinderGeometry(0.5, 0.5, 1, 3);
-
-      case 7:
-        return new THREE.CylinderGeometry(0.5, 0.5, 1, 4);
-
-      case 8:
-        return new THREE.CylinderGeometry(0.5, 0.5, 1, 5);
-
-      case 9:
-        return new THREE.CylinderGeometry(0.5, 0.5, 1, 6);
-
-      case 10:
-        return new THREE.SphereGeometry(0.5, 32, 24);
-
-      case 11:
-        return new THREE.ConeGeometry(0.5, 1, 32);
-
-      case 12:
-        return new THREE.CylinderGeometry(0.5, 0.5, 1, 32);
-
-      default:
-        return new THREE.BoxGeometry(1, 1, 1);
+  if(data.geometry?.type==="integral3D"){
+    switch(n){
+      case 1:return new THREE.BoxGeometry(1,1,1);
+      case 2:return new THREE.ConeGeometry(.7,1,3);
+      case 3:return new THREE.ConeGeometry(.7,1,4);
+      case 4:return new THREE.ConeGeometry(.7,1,5);
+      case 5:return new THREE.ConeGeometry(.7,1,6);
+      case 6:return new THREE.CylinderGeometry(.5,.5,1,3);
+      case 7:return new THREE.CylinderGeometry(.5,.5,1,4);
+      case 8:return new THREE.CylinderGeometry(.5,.5,1,5);
+      case 9:return new THREE.CylinderGeometry(.5,.5,1,6);
+      case 10:return new THREE.SphereGeometry(.5,32,24);
+      case 11:return new THREE.ConeGeometry(.5,1,32);
+      case 12:return new THREE.CylinderGeometry(.5,.5,1,32);
     }
   }
 
-  if (data.geometry?.type === "FormNumber") {
-    return new THREE.BoxGeometry(1, 1, 1);
-  }
-
-  return new THREE.BoxGeometry(1, 1, 1);
+  return new THREE.BoxGeometry(1,1,1);
 }
 
-function axisRotation(object, rotation) {
-  const angle = THREE.MathUtils.degToRad(
-    rotation?.angle ?? 0
-  );
+/* =====================================================
+   IMPLICIT SURFACE - MARCHING TETRAHEDRA
+===================================================== */
 
-  object.rotation.set(0, 0, 0);
+function makeImplicitGeometry(formula,size){
+  const equation=compileEquation(formula);
+  const divisions=20;
+  const half=2.5;
+  const step=half*2/divisions;
+  const values=new Float32Array((divisions+1)**3);
 
-  switch (rotation?.axis) {
-    case "X":
-      object.rotation.x = angle;
-      break;
+  const index=(x,y,z)=>x+(divisions+1)*(y+(divisions+1)*z);
 
-    case "Y":
-      object.rotation.y = angle;
-      break;
-
-    default:
-      object.rotation.z = angle;
-      break;
+  for(let z=0;z<=divisions;z++){
+    for(let y=0;y<=divisions;y++){
+      for(let x=0;x<=divisions;x++){
+        const px=-half+x*step;
+        const py=-half+y*step;
+        const pz=-half+z*step;
+        let v;
+        try{v=equation({x:px,y:py,z:pz})}
+        catch{v=1e6}
+        values[index(x,y,z)]=Number.isFinite(v)?v:1e6;
+      }
+    }
   }
+
+  const positions=[];
+  const tetra=[
+    [0,5,1,6],[0,1,2,6],[0,2,3,6],
+    [0,3,7,6],[0,7,4,6],[0,4,5,6]
+  ];
+
+  const cube=[
+    [0,0,0],[1,0,0],[1,1,0],[0,1,0],
+    [0,0,1],[1,0,1],[1,1,1],[0,1,1]
+  ];
+
+  function interpolate(a,b,va,vb){
+    const t=va/(va-vb);
+    return [
+      a[0]+(b[0]-a[0])*t,
+      a[1]+(b[1]-a[1])*t,
+      a[2]+(b[2]-a[2])*t
+    ];
+  }
+
+  function triangle(points){
+    if(points.length===3)positions.push(...points[0],...points[1],...points[2]);
+    if(points.length===4){
+      positions.push(...points[0],...points[1],...points[2]);
+      positions.push(...points[0],...points[2],...points[3]);
+    }
+  }
+
+  for(let z=0;z<divisions;z++){
+    for(let y=0;y<divisions;y++){
+      for(let x=0;x<divisions;x++){
+        const p=cube.map(([dx,dy,dz])=>[
+          -half+(x+dx)*step,
+          -half+(y+dy)*step,
+          -half+(z+dz)*step
+        ]);
+
+        const v=cube.map(([dx,dy,dz])=>values[index(x+dx,y+dy,z+dz)]);
+
+        for(const tet of tetra){
+          const inside=tet.filter(i=>v[i]<0);
+          const outside=tet.filter(i=>v[i]>=0);
+          if(inside.length===0||inside.length===4)continue;
+
+          const points=[];
+
+          if(inside.length===1){
+            const a=inside[0];
+            for(const b of outside)points.push(interpolate(p[a],p[b],v[a],v[b]));
+          }else if(inside.length===3){
+            const a=outside[0];
+            for(const b of inside)points.push(interpolate(p[a],p[b],v[a],v[b]));
+          }else{
+            const a=inside[0],b=inside[1],c=outside[0],d=outside[1];
+            const p1=interpolate(p[a],p[c],v[a],v[c]);
+            const p2=interpolate(p[a],p[d],v[a],v[d]);
+            const p3=interpolate(p[b],p[c],v[b],v[c]);
+            const p4=interpolate(p[b],p[d],v[b],v[d]);
+            triangle([p1,p2,p4]);
+            triangle([p1,p4,p3]);
+            continue;
+          }
+
+          triangle(points);
+        }
+      }
+    }
+  }
+
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+  g.computeVertexNormals();
+  g.scale(size[0],size[1],size[2]);
+  return g;
 }
 
-function makeMesh(data) {
-  const geometry = makeGeometry(data);
+/* =====================================================
+   PATH FUNCTION
+===================================================== */
 
-  const material = new THREE.MeshStandardMaterial({
-    color: data.color || "#FFFFFF",
-    transparent: (data.opacity ?? 1) < 1,
-    opacity: data.opacity ?? 1,
-    roughness: 0.55,
-    metalness: 0.05
+function makePath(formula,size){
+  const lines=formula.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const equations=lines.map(line=>{
+    const p=line.split("=");
+    if(p.length!==2)throw new Error("pathfunction은 y = 수식 형태로 작성해야 합니다.");
+    return {
+      variable:p[0].trim(),
+      fn:new MathExpression(p[1]).parse()
+    };
   });
 
-  const mesh = new THREE.Mesh(geometry, material);
+  const yEq=equations.find(e=>e.variable==="y");
+  const zEq=equations.find(e=>e.variable==="z");
 
-  mesh.name = data.name;
-  mesh.position.set(...(data.position || [0, 0, 0]));
-  mesh.scale.set(...(data.size || [1, 1, 1]));
+  if(!yEq)throw new Error("pathfunction에는 y = 수식이 필요합니다.");
 
-  axisRotation(mesh, data.rotation);
+  const points=[];
+  for(let i=0;i<=200;i++){
+    const x=-2.5+i/40;
+    const y=evaluateMath(yEq.fn,{x});
+    const z=zEq?evaluateMath(zEq.fn,{x}):0;
 
-  mesh.visible = data.visible !== false;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-
-  return mesh;
-}
-
-function clearRenderedObjects() {
-  for (const mesh of renderedObjects.values()) {
-    scene.remove(mesh);
-
-    mesh.geometry?.dispose();
-
-    if (Array.isArray(mesh.material)) {
-      mesh.material.forEach(m => m.dispose());
-    } else {
-      mesh.material?.dispose();
+    if(Number.isFinite(y)&&Number.isFinite(z)){
+      points.push(new THREE.Vector3(
+        x*size[0],
+        y*size[1],
+        z*size[2]
+      ));
     }
   }
 
-  renderedObjects.clear();
+  if(points.length<2)throw new Error("경로를 만들 수 없습니다.");
+
+  const g=new THREE.BufferGeometry().setFromPoints(points);
+  return new THREE.Line(g,new THREE.LineBasicMaterial({color:"#FFD166"}));
 }
 
-function renderCubaseObjects(objects) {
-  clearRenderedObjects();
+/* =====================================================
+   PATTERN FUNCTION
+   2D implicit pattern repeated over object surface
+===================================================== */
 
-  for (const data of objects) {
-    const mesh = makeMesh(data);
+function makePattern(data,geometry){
+  const pattern=data.functions.patternfunction;
+  if(!pattern)return null;
 
-    scene.add(mesh);
-    renderedObjects.set(data.name, mesh);
+  const equation=compileEquation(pattern.formula);
+  const color=pattern.color||"#FFFFFF";
+
+  const positions=[];
+  const step=.12;
+  const limit=2.5;
+
+  for(let x=-limit;x<=limit;x+=step){
+    for(let y=-limit;y<=limit;y+=step){
+      const value=equation({x,y});
+      if(!Number.isFinite(value)||Math.abs(value)>.035)continue;
+
+      const z=.012;
+      positions.push(x,y,z);
+    }
   }
 
-  previewStatus.textContent =
-    objects.length + " OBJECT" + (objects.length === 1 ? "" : "S");
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+
+  return new THREE.Points(
+    g,
+    new THREE.PointsMaterial({
+      color,
+      size:.045,
+      sizeAttenuation:true
+    })
+  );
 }
 
-function animate() {
-  animationFrame = requestAnimationFrame(animate);
+/* =====================================================
+   OBJECT RENDERING
+===================================================== */
 
-  const now = performance.now();
-  const delta = Math.min((now - lastRenderTime) / 1000, 0.05);
-
-  lastRenderTime = now;
-
-  renderer.render(scene, camera);
+function disposeObject(obj){
+  obj.traverse(child=>{
+    child.geometry?.dispose();
+    if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());
+    else child.material?.dispose();
+  });
 }
 
+function renderObjects(objects){
+  for(const old of rendered){
+    scene.remove(old);
+    disposeObject(old);
+  }
+  rendered.length=0;
+
+  for(const data of objects){
+    const group=new THREE.Group();
+    group.name=data.name;
+
+    const shape=data.functions.shapefunction;
+    const path=data.functions.pathfunction;
+    const pattern=data.functions.patternfunction;
+
+    let geometry;
+
+    if(shape){
+      geometry=makeImplicitGeometry(shape.formula,data.size);
+    }else{
+      geometry=geometryFor(data);
+      geometry.scale(data.size[0],data.size[1],data.size[2]);
+    }
+
+    const material=new THREE.MeshStandardMaterial({
+      color:data.color||"#FFFFFF",
+      transparent:data.opacity<1,
+      opacity:data.opacity,
+      roughness:.55,
+      metalness:.05,
+      side:THREE.DoubleSide
+    });
+
+    const mesh=new THREE.Mesh(geometry,material);
+    mesh.castShadow=true;
+    mesh.receiveShadow=true;
+    mesh.visible=data.visible!==false;
+    group.add(mesh);
+
+    if(path){
+      const line=makePath(path.formula,data.size);
+      group.add(line);
+    }
+
+    if(pattern){
+      const patternObject=makePattern(data,geometry);
+      if(patternObject)group.add(patternObject);
+    }
+
+    group.position.set(...data.position);
+
+    const angle=THREE.MathUtils.degToRad(data.rotation.angle);
+    if(data.rotation.axis==="X")group.rotation.x=angle;
+    if(data.rotation.axis==="Y")group.rotation.y=angle;
+    if(data.rotation.axis==="Z")group.rotation.z=angle;
+
+    group.visible=data.visible!==false;
+    scene.add(group);
+    rendered.push(group);
+  }
+
+  previewStatus.textContent=objects.length+" OBJECT"+(objects.length===1?"":"S");
+}
+
+/* =====================================================
+   ANIMATION LOOP
+===================================================== */
+
+function animate(){
+  requestAnimationFrame(animate);
+  renderer.render(scene,camera);
+}
 animate();
 
-/* =========================================================
-   EDITOR CONTROLS
-========================================================= */
+/* =====================================================
+   EDITOR HIGHLIGHT
+===================================================== */
 
-const message = document.getElementById("message");
-const errorPanel = document.getElementById("errorPanel");
-
-function updateLineNumbers() {
-  const count = Math.max(1, codeInput.value.split("\n").length);
-
-  lineNumbers.textContent = Array.from(
-    { length: count },
-    (_, i) => i + 1
-  ).join("\n");
-
-  lineNumbers.scrollTop = codeInput.scrollTop;
+function escapeHTML(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 }
 
-codeInput.addEventListener("input", updateLineNumbers);
+function updateHighlight(){
+  const source=codeInput.value;
+  const tokens=CubaseLexer.tokenize(source).tokens;
+  let html="",cursor=0;
 
-codeInput.addEventListener("scroll", () => {
-  lineNumbers.scrollTop = codeInput.scrollTop;
-  syncHighlightScroll();
-});
+  for(const t of tokens){
+    if(t.offset>cursor)html+=escapeHTML(source.slice(cursor,t.offset));
+    const raw=source.slice(t.offset,t.endOffset);
 
-codeInput.addEventListener("keydown", event => {
-  if (event.key === "Tab") {
-    event.preventDefault();
+    let cls="syntax-normal";
+    if(t.type==="KEYWORD")cls="syntax-keyword";
+    if(t.type==="FUNCTION")cls="syntax-function";
+    if(t.type==="NUMBER")cls="syntax-number";
+    if(t.type==="STRING")cls="syntax-string";
+    if(t.type==="IDENTIFIER")cls="syntax-identifier";
+    if(t.type==="COMMENT")cls="syntax-comment";
+    if(t.type==="START_DELIMITER"||t.type==="END_DELIMITER")cls="syntax-delimiter";
 
-    const start = codeInput.selectionStart;
-    const end = codeInput.selectionEnd;
-    const value = codeInput.value;
+    html+='<span class="'+cls+'">'+escapeHTML(raw)+'</span>';
+    cursor=t.endOffset;
+  }
 
-    codeInput.value =
-      value.slice(0, start) + "  " + value.slice(end);
+  html+=escapeHTML(source.slice(cursor));
+  if(source.endsWith("\n"))html+="\n";
 
-    codeInput.selectionStart =
-      codeInput.selectionEnd = start + 2;
+  highlightCode.innerHTML=html;
+  syncScroll();
+}
 
-    updateLineNumbers();
+function updateLineNumbers(){
+  const count=Math.max(1,codeInput.value.split("\n").length);
+  lineNumbers.textContent=Array.from({length:count},(_,i)=>i+1).join("\n");
+  lineNumbers.scrollTop=codeInput.scrollTop;
+}
+
+function syncScroll(){
+  highlight.scrollTop=codeInput.scrollTop;
+  highlight.scrollLeft=codeInput.scrollLeft;
+  lineNumbers.scrollTop=codeInput.scrollTop;
+}
+
+codeInput.addEventListener("scroll",syncScroll);
+
+codeInput.addEventListener("keydown",e=>{
+  if(e.key==="Tab"){
+    e.preventDefault();
+    const a=codeInput.selectionStart;
+    const b=codeInput.selectionEnd;
+    codeInput.setRangeText("  ",a,b,"end");
     updateHighlight();
+    updateLineNumbers();
+    scheduleLivePreview();
   }
 });
 
-function showErrors(errors) {
-  errorPanel.style.display = "block";
+/* =====================================================
+   ERROR DISPLAY
+===================================================== */
 
-  errorPanel.textContent = errors.map(error =>
-    "Line " + error.line +
-    ", Column " + error.column +
-    ": " + error.message
+function showErrors(errors){
+  errorPanel.style.display="block";
+  errorPanel.textContent=errors.map(e=>
+    "Line "+e.line+", Column "+e.column+": "+e.message
   ).join("\n");
 }
 
-function hideErrors() {
-  errorPanel.style.display = "none";
-  errorPanel.textContent = "";
+function showRuntimeError(error){
+  errorPanel.style.display="block";
+  errorPanel.textContent=(error.line?"Line "+error.line+", Column "+error.column+"\n":"")+
+    (error.message||String(error));
 }
 
-function showRuntimeError(error) {
-  errorPanel.style.display = "block";
-
-  const location =
-    error.line
-      ? "Line " + error.line +
-        ", Column " + (error.column || 1) + "\n"
-      : "";
-
-  errorPanel.textContent =
-    location + (error.message || String(error));
+function hideErrors(){
+  errorPanel.style.display="none";
+  errorPanel.textContent="";
 }
 
-async function runCubase() {
-  hideErrors();
+/* =====================================================
+   LIVE PREVIEW + RUN
+===================================================== */
 
-  const source = codeInput.value;
+let updateTimer=null;
+let runNumber=0;
+let lastGoodObjects=[];
 
-  if (!source.trim()) {
-    message.textContent = "코드를 입력해 주세요.";
-    return;
-  }
+async function compileAndRender(isRun=false){
+  const myRun=++runNumber;
+  const source=codeInput.value;
 
-  message.textContent = "Lexing...";
+  try{
+    const parsed=CubaseParser.parse(source);
 
-  try {
-    const lexical = CubaseLexer.tokenize(source);
-
-    if (lexical.errors.length > 0) {
-      showErrors(lexical.errors);
-      message.textContent = "Lexer error";
-      previewStatus.textContent = "ERROR";
-      return;
-    }
-
-    message.textContent = "Parsing...";
-
-    const parsed = CubaseParser.parse(lexical.tokens);
-
-    if (parsed.errors.length > 0) {
+    if(parsed.errors.length){
       showErrors(parsed.errors);
-      message.textContent = "Parser error";
-      previewStatus.textContent = "ERROR";
-      return;
+      message.textContent="Syntax error";
+      previewStatus.textContent="ERROR";
+      return false;
     }
 
-    message.textContent = "Running Interpreter...";
+    const interpreter=new CubaseInterpreter();
+    const objects=await interpreter.run(parsed.ast);
 
-    const result = await CubaseInterpreter.run(parsed);
+    if(myRun!==runNumber)return false;
 
-    renderCubaseObjects(result.objects);
+    renderObjects(objects);
+    lastGoodObjects=objects;
 
-    message.textContent =
-      "실행 완료 · " + result.objects.length + "개 객체";
+    hideErrors();
+    message.textContent=isRun
+      ?"실행 완료 · "+objects.length+"개 객체"
+      :"LIVE PREVIEW · "+objects.length+"개 객체";
 
-    previewStatus.textContent = "RUN SUCCESS";
-  } catch (error) {
+    previewStatus.textContent=isRun?"RUN SUCCESS":"LIVE";
+    return true;
+  }catch(error){
+    if(myRun!==runNumber)return false;
     showRuntimeError(error);
-    message.textContent = "Runtime error";
-    previewStatus.textContent = "ERROR";
+    message.textContent="Runtime error";
+    previewStatus.textContent="ERROR";
+    return false;
   }
 }
 
-document.getElementById("runButton").addEventListener(
-  "click",
-  runCubase
-);
+function scheduleLivePreview(){
+  clearTimeout(updateTimer);
+  updateTimer=setTimeout(()=>{
+    compileAndRender(false);
+  },350);
+}
 
-document.getElementById("incodeButton").addEventListener(
-  "click",
-  () => {
-    codeInput.focus();
-    message.textContent = "Code input";
-  }
-);
+codeInput.addEventListener("input",()=>{
+  updateHighlight();
+  updateLineNumbers();
+  scheduleLivePreview();
+});
 
-/* =========================================================
+async function runCubase(){
+  clearTimeout(updateTimer);
+  message.textContent="Running...";
+  await compileAndRender(true);
+  enterFullscreen();
+}
+
+$("runButton").addEventListener("click",runCubase);
+
+/* =====================================================
+   FULLSCREEN RESULT
+===================================================== */
+
+function enterFullscreen(){
+  preview.classList.add("fullscreen");
+  preview.style.left="0";
+  preview.style.top="0";
+  preview.style.right="auto";
+  requestAnimationFrame(resizeRenderer);
+}
+
+function exitFullscreen(){
+  preview.classList.remove("fullscreen");
+  preview.style.left="";
+  preview.style.top="";
+  preview.style.right="14px";
+  requestAnimationFrame(resizeRenderer);
+}
+
+$("closePreview").addEventListener("click",exitFullscreen);
+
+$("incodeButton").addEventListener("click",()=>{
+  exitFullscreen();
+  codeInput.focus();
+  message.textContent="Code input";
+});
+
+/* =====================================================
    FLOATING PREVIEW DRAG
-========================================================= */
+===================================================== */
 
-const workspace = document.getElementById("workspace");
-const preview = document.getElementById("preview");
-const previewHeader = document.getElementById("previewHeader");
+const previewHeader=$("previewHeader");
+const workspace=$("workspace");
 
-let dragging = false;
-let pointerOffsetX = 0;
-let pointerOffsetY = 0;
+let dragging=false;
+let offsetX=0;
+let offsetY=0;
 
-previewHeader.addEventListener("pointerdown", event => {
-  if (event.button !== undefined && event.button !== 0) return;
+previewHeader.addEventListener("pointerdown",e=>{
+  if(preview.classList.contains("fullscreen"))return;
+  if(e.target.closest("button"))return;
 
-  dragging = true;
+  dragging=true;
+  const rect=preview.getBoundingClientRect();
+  offsetX=e.clientX-rect.left;
+  offsetY=e.clientY-rect.top;
 
-  const rect = preview.getBoundingClientRect();
-
-  pointerOffsetX = event.clientX - rect.left;
-  pointerOffsetY = event.clientY - rect.top;
-
-  previewHeader.setPointerCapture(event.pointerId);
-  event.preventDefault();
+  previewHeader.setPointerCapture(e.pointerId);
+  e.preventDefault();
 });
 
-previewHeader.addEventListener("pointermove", event => {
-  if (!dragging) return;
+previewHeader.addEventListener("pointermove",e=>{
+  if(!dragging)return;
 
-  const area = workspace.getBoundingClientRect();
+  const area=workspace.getBoundingClientRect();
+  const maxX=Math.max(0,area.width-preview.offsetWidth);
+  const maxY=Math.max(0,area.height-preview.offsetHeight);
 
-  const maxX = Math.max(
-    0,
-    area.width - preview.offsetWidth
-  );
+  let x=e.clientX-area.left-offsetX;
+  let y=e.clientY-area.top-offsetY;
 
-  const maxY = Math.max(
-    0,
-    area.height - preview.offsetHeight
-  );
+  x=Math.max(0,Math.min(maxX,x));
+  y=Math.max(0,Math.min(maxY,y));
 
-  let x = event.clientX - area.left - pointerOffsetX;
-  let y = event.clientY - area.top - pointerOffsetY;
-
-  x = Math.max(0, Math.min(maxX, x));
-  y = Math.max(0, Math.min(maxY, y));
-
-  preview.style.left = x + "px";
-  preview.style.top = y + "px";
-  preview.style.right = "auto";
+  preview.style.left=x+"px";
+  preview.style.top=y+"px";
+  preview.style.right="auto";
 });
 
-function stopDragging() {
-  dragging = false;
-}
+previewHeader.addEventListener("pointerup",()=>dragging=false);
+previewHeader.addEventListener("pointercancel",()=>dragging=false);
 
-previewHeader.addEventListener("pointerup", stopDragging);
-previewHeader.addEventListener("pointercancel", stopDragging);
-
-/* =========================================================
+/* =====================================================
    STARTUP
-========================================================= */
+===================================================== */
 
-const starterCode = `\
-<-STATE cubase->
+const starterCode=`<-STATE cubase->
 create "my_cube" {
   position(0, 0, 0)
   size(3, 3, 3)
@@ -2759,13 +1388,15 @@ create "my_cube" {
 }
 >-END cubase-<`;
 
-codeInput.value = starterCode;
+codeInput.value=starterCode;
 
-updateLineNumbers();
 updateHighlight();
+updateLineNumbers();
+resizeRenderer();
+scheduleLivePreview();
 
-message.textContent = "CUBASE editor ready";
-previewStatus.textContent = "READY";
+message.textContent="CUBASE editor ready";
+previewStatus.textContent="READY";
 
 </script>
 </body>
