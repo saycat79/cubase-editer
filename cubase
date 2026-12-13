@@ -1,0 +1,2604 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>CUBASE editor</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  background: #101522;
+  color: #edf2ff;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+#header {
+  height: 52px;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  padding: 0 17px;
+  background: #182236;
+  border-bottom: 1px solid #303d55;
+  font-size: 19px;
+  font-weight: bold;
+  letter-spacing: .4px;
+}
+
+#workspace {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #101522;
+}
+
+#editor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: #101522;
+}
+
+#lineNumbers {
+  width: 43px;
+  flex-shrink: 0;
+  overflow: hidden;
+  padding: 15px 8px 15px 0;
+  text-align: right;
+  color: #65738c;
+  background: #131c2d;
+  border-right: 1px solid #26334a;
+  font: 13px/22px monospace;
+  user-select: none;
+  white-space: pre;
+}
+
+#code {
+  flex: 1;
+  width: 0;
+  height: 100%;
+  resize: none;
+  border: 0;
+  outline: none;
+  padding: 15px;
+  color: #e4ebfa;
+  background: transparent;
+  font: 13px/22px monospace;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+  caret-color: #8bbcff;
+}
+
+#code::placeholder {
+  color: #68758d;
+}
+
+#preview {
+  position: absolute;
+  z-index: 10;
+  top: 16px;
+  right: 14px;
+  width: 180px;
+  height: 155px;
+  min-width: 130px;
+  min-height: 110px;
+  max-width: calc(100% - 12px);
+  max-height: calc(100% - 12px);
+  display: flex;
+  flex-direction: column;
+  background: #1a263b;
+  border: 1px solid #536782;
+  border-radius: 9px;
+  overflow: hidden;
+  box-shadow: 0 5px 22px #0008;
+}
+
+#previewHeader {
+  height: 29px;
+  min-height: 29px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  background: #263750;
+  border-bottom: 1px solid #536782;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+#previewHeader:active {
+  cursor: grabbing;
+}
+
+#previewTitle {
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: .4px;
+}
+
+#dragIcon {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+
+#previewCanvas {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: #111a2a;
+}
+
+#previewCanvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#previewStatus {
+  position: absolute;
+  left: 5px;
+  bottom: 4px;
+  font-size: 9px;
+  color: #b9c8df;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000;
+}
+
+#bottom {
+  height: 48px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 12px;
+  background: #182236;
+  border-top: 1px solid #303d55;
+}
+
+.action {
+  border: 1px solid #526783;
+  background: #263750;
+  color: #edf2ff;
+  border-radius: 6px;
+  padding: 7px 15px;
+  font-size: 11px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.action:active {
+  background: #3b567a;
+}
+
+#runButton {
+  background: #3269a5;
+  border-color: #568fcf;
+}
+
+#message {
+  margin-right: auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #9aabc4;
+  font-size: 10px;
+}
+
+#errorPanel {
+  display: none;
+  position: absolute;
+  z-index: 20;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  max-height: 35%;
+  overflow: auto;
+  padding: 9px;
+  border: 1px solid #a44c59;
+  border-radius: 7px;
+  background: #351e2a;
+  color: #ffd9df;
+  font: 11px/1.6 monospace;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 500px) {
+  #preview {
+    width: 155px;
+    height: 130px;
+  }
+
+  #header {
+    font-size: 17px;
+  }
+
+  #code {
+    font-size: 12px;
+  }
+}
+</style>
+</head>
+
+<body>
+<div id="app">
+
+  <header id="header">CUBASE editor</header>
+
+  <main id="workspace">
+
+    <div id="editor">
+      <div id="lineNumbers">1</div>
+      <textarea id="code" spellcheck="false" autocapitalize="off"
+        autocomplete="off" autocorrect="off"
+        placeholder="<-STATE cubase->
+create &quot;my_cube&quot; {
+  position(0, 0, 0)
+  size(3, 3, 3)
+  rotation(Z, 0)
+  color(&quot;#FF0000&quot;)
+}
+>-END cubase-<"></textarea>
+    </div>
+
+    <section id="preview">
+      <div id="previewHeader">
+        <span id="previewTitle">Preview</span>
+
+        <!-- 네 방향 바깥쪽 삼각 화살표 -->
+        <svg id="dragIcon" viewBox="0 0 24 24"
+             fill="none" stroke="#dce8fa"
+             stroke-width="1.5" stroke-linecap="round"
+             stroke-linejoin="round">
+          <path d="M12 2 L9.2 5.2 L11 5.2 L11 9.2
+                   L13 9.2 L13 5.2 L14.8 5.2 Z"
+                fill="#dce8fa" stroke="none"/>
+          <path d="M12 22 L9.2 18.8 L11 18.8 L11 14.8
+                   L13 14.8 L13 18.8 L14.8 18.8 Z"
+                fill="#dce8fa" stroke="none"/>
+          <path d="M2 12 L5.2 9.2 L5.2 11 L9.2 11
+                   L9.2 13 L5.2 13 L5.2 14.8 Z"
+                fill="#dce8fa" stroke="none"/>
+          <path d="M22 12 L18.8 9.2 L18.8 11 L14.8 11
+                   L14.8 13 L18.8 13 L18.8 14.8 Z"
+                fill="#dce8fa" stroke="none"/>
+        </svg>
+      </div>
+
+      <div id="previewCanvas">
+        <div id="previewStatus">READY</div>
+      </div>
+    </section>
+
+    <div id="errorPanel"></div>
+  </main>
+
+  <footer id="bottom">
+    <div id="message">Ready</div>
+    <button class="action" id="runButton">RUN</button>
+    <button class="action" id="incodeButton">INCODE</button>
+  </footer>
+</div>
+
+<script type="module">
+import * as THREE from
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+
+/* =========================================================
+   CUBASE LEXER
+========================================================= */
+
+const KEYWORDS = new Set([
+  "create", "change", "repeat", "excel",
+  "break", "if", "else", "def"
+]);
+
+const FUNCTIONS = new Set([
+  "position", "move", "size", "rotation", "Volume",
+  "color", "opacity", "hide", "show", "delete",
+  "timestop", "shapefunction", "pathfunction",
+  "patternfunction", "integral3D", "FormNumber",
+  "plane", "shadow", "time"
+]);
+
+const START_DELIMITER = "<-STATE cubase->";
+const END_DELIMITER = ">-END cubase-<";
+
+class CubaseLexer {
+  constructor(source) {
+    this.source = String(source ?? "");
+    this.tokens = [];
+    this.errors = [];
+    this.position = 0;
+    this.line = 1;
+    this.column = 1;
+  }
+
+  current() {
+    return this.source[this.position] ?? null;
+  }
+
+  peek(distance = 1) {
+    return this.source[this.position + distance] ?? null;
+  }
+
+  isAtEnd() {
+    return this.position >= this.source.length;
+  }
+
+  advance() {
+    if (this.isAtEnd()) return null;
+
+    const char = this.source[this.position];
+
+    if (char === "\r") {
+      this.position++;
+      if (this.source[this.position] === "\n") this.position++;
+      this.line++;
+      this.column = 1;
+      return "\n";
+    }
+
+    this.position++;
+
+    if (char === "\n") {
+      this.line++;
+      this.column = 1;
+    } else {
+      this.column++;
+    }
+
+    return char;
+  }
+
+  mark() {
+    return {
+      offset: this.position,
+      line: this.line,
+      column: this.column
+    };
+  }
+
+  addToken(type, value, start, extra = {}) {
+    this.tokens.push({
+      type,
+      value,
+      lexeme: this.source.slice(start.offset, this.position),
+      line: start.line,
+      column: start.column,
+      offset: start.offset,
+      endOffset: this.position,
+      endLine: this.line,
+      endColumn: this.column,
+      ...extra
+    });
+  }
+
+  addError(message, start) {
+    this.errors.push({
+      message,
+      line: start.line,
+      column: start.column,
+      offset: start.offset
+    });
+  }
+
+  isDigit(char) {
+    return char !== null && /[0-9]/.test(char);
+  }
+
+  isIdentifierStart(char) {
+    return char !== null && /[\p{L}_]/u.test(char);
+  }
+
+  isIdentifierPart(char) {
+    return char !== null && /[\p{L}\p{N}_]/u.test(char);
+  }
+
+  tokenize() {
+    while (!this.isAtEnd()) {
+      const start = this.mark();
+      const char = this.current();
+
+      if (/\s/.test(char)) {
+        this.readWhitespace(start);
+        continue;
+      }
+
+      if (this.source.startsWith(START_DELIMITER, this.position)) {
+        this.readDelimiter("START_DELIMITER", START_DELIMITER, start);
+        continue;
+      }
+
+      if (this.source.startsWith(END_DELIMITER, this.position)) {
+        this.readDelimiter("END_DELIMITER", END_DELIMITER, start);
+        continue;
+      }
+
+      if ((char === "<" || char === ">") &&
+          this.checkMalformedDelimiter(start)) {
+        continue;
+      }
+
+      if (char === "*" && this.peek() === "*") {
+        this.readComment(start);
+        continue;
+      }
+
+      if (char === '"' || char === "'") {
+        this.readString(start);
+        continue;
+      }
+
+      if (this.isDigit(char)) {
+        this.readNumber(start);
+        continue;
+      }
+
+      if (this.isIdentifierStart(char)) {
+        this.readWord(start);
+        continue;
+      }
+
+      if (this.readOperator(start)) continue;
+      if (this.readSymbol(start)) continue;
+
+      this.addError("알 수 없는 문자: '" + char + "'", start);
+      this.advance();
+    }
+
+    this.validateDelimiters();
+
+    return {
+      tokens: this.tokens,
+      errors: this.errors
+    };
+  }
+
+  readDelimiter(type, delimiter, start) {
+    for (let i = 0; i < delimiter.length; i++) {
+      this.advance();
+    }
+
+    this.addToken(type, delimiter, start);
+  }
+
+  checkMalformedDelimiter(start) {
+    const remaining = this.source.slice(this.position);
+    const looksLikeStart = /^<-STATE\b/i.test(remaining);
+    const looksLikeEnd = /^>-END\b/i.test(remaining);
+
+    if (!looksLikeStart && !looksLikeEnd) return false;
+
+    const expected = looksLikeStart
+      ? START_DELIMITER
+      : END_DELIMITER;
+
+    this.addError(
+      "잘못된 표시입니다. 정확한 표기: " + expected,
+      start
+    );
+
+    while (!this.isAtEnd() && !/\s/.test(this.current())) {
+      this.advance();
+    }
+
+    return true;
+  }
+
+  readWhitespace(start) {
+    while (!this.isAtEnd() && /\s/.test(this.current())) {
+      this.advance();
+    }
+
+    this.addToken("WHITESPACE", " ", start);
+  }
+
+  readComment(start) {
+    this.advance();
+    this.advance();
+
+    let closed = false;
+
+    while (!this.isAtEnd()) {
+      if (this.current() === "*" && this.peek() === "*") {
+        this.advance();
+        this.advance();
+        closed = true;
+        break;
+      }
+
+      this.advance();
+    }
+
+    this.addToken("COMMENT", "COMMENT", start, { closed });
+
+    if (!closed) {
+      this.addError(
+        "주석이 닫히지 않았습니다. '**'가 필요합니다.",
+        start
+      );
+    }
+  }
+
+  readString(start) {
+    const quote = this.current();
+    this.advance();
+
+    let content = "";
+    let closed = false;
+
+    while (!this.isAtEnd()) {
+      const char = this.current();
+
+      if (char === quote) {
+        this.advance();
+        closed = true;
+        break;
+      }
+
+      if (char === "\n" || char === "\r") break;
+
+      if (char === "\\") {
+        this.advance();
+
+        if (this.isAtEnd()) break;
+
+        const escaped = this.current();
+        const escapeMap = {
+          n: "\n",
+          t: "\t",
+          r: "\r",
+          "\\": "\\",
+          '"': '"',
+          "'": "'"
+        };
+
+        content += Object.prototype.hasOwnProperty.call(
+          escapeMap, escaped
+        ) ? escapeMap[escaped] : escaped;
+
+        this.advance();
+        continue;
+      }
+
+      content += char;
+      this.advance();
+    }
+
+    this.addToken("STRING", content, start, {
+      quote,
+      content,
+      closed
+    });
+
+    if (!closed) {
+      this.addError("문자열이 닫히지 않았습니다.", start);
+    }
+  }
+
+  readNumber(start) {
+    let raw = "";
+    let dotCount = 0;
+
+    while (!this.isAtEnd()) {
+      const char = this.current();
+
+      if (this.isDigit(char)) {
+        raw += char;
+        this.advance();
+      } else if (char === ".") {
+        dotCount++;
+        raw += char;
+        this.advance();
+      } else {
+        break;
+      }
+    }
+
+    if (
+      dotCount > 1 ||
+      raw.endsWith(".") ||
+      raw.startsWith(".")
+    ) {
+      this.addError("잘못된 숫자 형식입니다: " + raw, start);
+      return;
+    }
+
+    const value = Number(raw);
+
+    if (!Number.isFinite(value)) {
+      this.addError("유효하지 않은 숫자입니다: " + raw, start);
+      return;
+    }
+
+    this.addToken("NUMBER", value, start, { raw });
+  }
+
+  readWord(start) {
+    let word = "";
+
+    while (
+      !this.isAtEnd() &&
+      this.isIdentifierPart(this.current())
+    ) {
+      word += this.current();
+      this.advance();
+    }
+
+    let type = "IDENTIFIER";
+
+    if (KEYWORDS.has(word)) type = "KEYWORD";
+    else if (FUNCTIONS.has(word)) type = "FUNCTION";
+
+    this.addToken(type, word, start);
+  }
+
+  readOperator(start) {
+    const twoChar = this.current() + this.peek();
+
+    if (["==", "<=", ">="].includes(twoChar)) {
+      this.advance();
+      this.advance();
+      this.addToken("OPERATOR", twoChar, start);
+      return true;
+    }
+
+    if (["+", "-", "*", "/", "^", "=", "<", ">"].includes(
+      this.current()
+    )) {
+      const operator = this.advance();
+      this.addToken("OPERATOR", operator, start);
+      return true;
+    }
+
+    return false;
+  }
+
+  readSymbol(start) {
+    if (!["{", "}", "(", ")", ","].includes(this.current())) {
+      return false;
+    }
+
+    const symbol = this.advance();
+    this.addToken("SYMBOL", symbol, start);
+    return true;
+  }
+
+  validateDelimiters() {
+    const starts = this.tokens.filter(
+      t => t.type === "START_DELIMITER"
+    );
+
+    const ends = this.tokens.filter(
+      t => t.type === "END_DELIMITER"
+    );
+
+    if (starts.length !== 1) {
+      this.addError(
+        "시작 표시 <-STATE cubase->는 정확히 한 번 있어야 합니다.",
+        { line: 1, column: 1, offset: 0 }
+      );
+    }
+
+    if (ends.length !== 1) {
+      this.addError(
+        "종료 표시 >-END cubase-<는 정확히 한 번 있어야 합니다.",
+        { line: 1, column: 1, offset: 0 }
+      );
+    }
+
+    if (
+      starts.length === 1 &&
+      ends.length === 1 &&
+      starts[0].offset >= ends[0].offset
+    ) {
+      this.addError(
+        "시작 표시가 종료 표시보다 먼저 나와야 합니다.",
+        { line: 1, column: 1, offset: 0 }
+      );
+    }
+  }
+
+  static tokenize(source) {
+    return new CubaseLexer(source).tokenize();
+  }
+}
+
+/* =========================================================
+   CUBASE PARSER
+========================================================= */
+
+class CubaseParser {
+  constructor(tokens) {
+    this.tokens = (tokens || []).filter(
+      t => t.type !== "WHITESPACE" &&
+           t.type !== "COMMENT"
+    );
+
+    this.currentIndex = 0;
+    this.errors = [];
+    this.functionDefinitions = new Set();
+    this.functionCalls = [];
+    this.loopDepth = 0;
+  }
+
+  current() {
+    return this.tokens[this.currentIndex] ?? null;
+  }
+
+  previous() {
+    return this.tokens[this.currentIndex - 1] ?? null;
+  }
+
+  peek(distance = 1) {
+    return this.tokens[this.currentIndex + distance] ?? null;
+  }
+
+  isAtEnd() {
+    return this.current() === null;
+  }
+
+  advance() {
+    if (!this.isAtEnd()) this.currentIndex++;
+    return this.previous();
+  }
+
+  check(type, value = undefined) {
+    const t = this.current();
+
+    return !!t &&
+      t.type === type &&
+      (value === undefined || t.value === value);
+  }
+
+  match(type, value = undefined) {
+    if (!this.check(type, value)) return false;
+
+    this.advance();
+    return true;
+  }
+
+  isSymbol(value) {
+    return this.check("SYMBOL", value);
+  }
+
+  expect(type, value, message) {
+    if (this.check(type, value)) return this.advance();
+
+    this.error(
+      message || "토큰 " + (value ?? type) + "이(가) 필요합니다.",
+      this.current()
+    );
+
+    return null;
+  }
+
+  error(message, token = null) {
+    this.errors.push({
+      message,
+      line: token?.line ?? 1,
+      column: token?.column ?? 1,
+      offset: token?.offset ?? 0
+    });
+  }
+
+  expectBlockOpen(message = "블록 앞에 '{'가 필요합니다.") {
+    return this.expect("SYMBOL", "{", message);
+  }
+
+  parse() {
+    const start = this.expect(
+      "START_DELIMITER",
+      START_DELIMITER,
+      "프로그램 시작 표시가 필요합니다."
+    );
+
+    const body = [];
+
+    while (
+      !this.isAtEnd() &&
+      !this.check("END_DELIMITER")
+    ) {
+      const before = this.currentIndex;
+      const statement = this.parseStatement();
+
+      if (statement) body.push(statement);
+
+      if (this.currentIndex === before) {
+        this.error(
+          "Parser가 이 토큰을 처리하지 못했습니다.",
+          this.current()
+        );
+        this.advance();
+      }
+    }
+
+    const end = this.expect(
+      "END_DELIMITER",
+      END_DELIMITER,
+      "프로그램 종료 표시가 필요합니다."
+    );
+
+    if (!this.isAtEnd()) {
+      this.error(
+        "종료 표시 뒤에는 추가 코드가 올 수 없습니다.",
+        this.current()
+      );
+    }
+
+    for (const call of this.functionCalls) {
+      if (!this.functionDefinitions.has(call.name)) {
+        this.error(
+          "정의되지 않은 사용자 함수입니다: " + call.name,
+          call.token
+        );
+      }
+    }
+
+    return {
+      ast: {
+        type: "Program",
+        body,
+        start,
+        end
+      },
+      errors: this.errors
+    };
+  }
+
+  parseStatement() {
+    if (this.check("KEYWORD", "create")) return this.parseCreate();
+    if (this.check("KEYWORD", "change")) return this.parseChange();
+    if (this.check("KEYWORD", "repeat")) return this.parseRepeat();
+    if (this.check("KEYWORD", "excel")) return this.parseExcel();
+    if (this.check("KEYWORD", "break")) return this.parseBreak();
+    if (this.check("KEYWORD", "if")) return this.parseIf();
+    if (this.check("KEYWORD", "def")) return this.parseFunctionDefinition();
+
+    if (this.check("FUNCTION") || this.check("IDENTIFIER")) {
+      return this.parseFunctionCall();
+    }
+
+    this.error("올바른 명령문이 아닙니다.", this.current());
+    this.advance();
+    return null;
+  }
+
+  parseBlock() {
+    this.expectBlockOpen();
+
+    const body = [];
+
+    while (
+      !this.isAtEnd() &&
+      !this.isSymbol("}") &&
+      !this.check("END_DELIMITER")
+    ) {
+      const before = this.currentIndex;
+      const statement = this.parseStatement();
+
+      if (statement) body.push(statement);
+
+      if (before === this.currentIndex) this.advance();
+    }
+
+    this.expect(
+      "SYMBOL",
+      "}",
+      "블록을 닫는 '}'가 필요합니다."
+    );
+
+    return body;
+  }
+
+  parseCreate() {
+    const token = this.advance();
+
+    const name = this.expect(
+      "STRING",
+      undefined,
+      "create 뒤에 객체 이름 문자열이 필요합니다."
+    );
+
+    const body = this.parseBlock();
+    this.validateObjectBody(body, token);
+
+    return {
+      type: "CreateStatement",
+      name: name?.value ?? null,
+      body,
+      token
+    };
+  }
+
+  parseChange() {
+    const token = this.advance();
+
+    const name = this.expect(
+      "STRING",
+      undefined,
+      "change 뒤에 객체 이름 문자열이 필요합니다."
+    );
+
+    let duration = null;
+
+    if (this.check("FUNCTION", "time")) {
+      const timeCall = this.parseFunctionCall();
+      duration = timeCall.arguments[0] ?? null;
+    } else {
+      this.error(
+        "change 뒤에는 time(초)가 필요합니다.",
+        this.current()
+      );
+    }
+
+    const body = this.parseBlock();
+
+    return {
+      type: "ChangeStatement",
+      name: name?.value ?? null,
+      duration,
+      body,
+      token
+    };
+  }
+
+  parseRepeat() {
+    const token = this.advance();
+
+    this.expect("SYMBOL", "(", "repeat 뒤에 '('가 필요합니다.");
+
+    const count = this.parseExpression();
+
+    this.expect(
+      "SYMBOL",
+      ")",
+      "repeat 조건 뒤에 ')'가 필요합니다."
+    );
+
+    this.loopDepth++;
+    const body = this.parseBlock();
+    this.loopDepth--;
+
+    return {
+      type: "RepeatStatement",
+      count,
+      body,
+      token
+    };
+  }
+
+  parseExcel() {
+    const token = this.advance();
+
+    this.loopDepth++;
+    const body = this.parseBlock();
+    this.loopDepth--;
+
+    return {
+      type: "InfiniteLoopStatement",
+      body,
+      token
+    };
+  }
+
+  parseBreak() {
+    const token = this.advance();
+
+    if (this.loopDepth === 0) {
+      this.error(
+        "break는 repeat 또는 excel 안에서만 사용할 수 있습니다.",
+        token
+      );
+    }
+
+    return {
+      type: "BreakStatement",
+      token
+    };
+  }
+
+  parseIf() {
+    const token = this.advance();
+
+    this.expect("SYMBOL", "(", "if 뒤에 '('가 필요합니다.");
+
+    const condition = this.parseExpression();
+
+    this.expect(
+      "SYMBOL",
+      ")",
+      "if 조건 뒤에 ')'가 필요합니다."
+    );
+
+    const thenBody = this.parseBlock();
+
+    let elseBody = null;
+
+    if (this.match("KEYWORD", "else")) {
+      elseBody = this.parseBlock();
+    }
+
+    return {
+      type: "IfStatement",
+      condition,
+      thenBody,
+      elseBody,
+      token
+    };
+  }
+
+  parseFunctionDefinition() {
+    const token = this.advance();
+
+    const name = this.expect(
+      "IDENTIFIER",
+      undefined,
+      "def 뒤에 함수 이름이 필요합니다."
+    );
+
+    const functionName = name?.value ?? "(unknown)";
+
+    if (this.functionDefinitions.has(functionName)) {
+      this.error(
+        "함수가 중복 정의되었습니다: " + functionName,
+        name
+      );
+    }
+
+    this.functionDefinitions.add(functionName);
+
+    this.expect("SYMBOL", "(", "함수 이름 뒤에 '('가 필요합니다.");
+
+    const parameters = [];
+
+    while (!this.isAtEnd() && !this.isSymbol(")")) {
+      const parameter = this.expect(
+        "IDENTIFIER",
+        undefined,
+        "매개변수 이름이 필요합니다."
+      );
+
+      if (parameter) parameters.push(parameter.value);
+
+      if (!this.match("SYMBOL", ",")) break;
+    }
+
+    this.expect(
+      "SYMBOL",
+      ")",
+      "매개변수 목록 뒤에 ')'가 필요합니다."
+    );
+
+    const body = this.parseBlock();
+
+    return {
+      type: "FunctionDefinition",
+      name: functionName,
+      parameters,
+      body,
+      token
+    };
+  }
+
+  parseFunctionCall() {
+    const token = this.advance();
+    const name = token.value;
+    const builtIn = token.type === "FUNCTION";
+
+    if (!builtIn) {
+      this.functionCalls.push({ name, token });
+    }
+
+    if (
+      builtIn &&
+      ["shapefunction", "pathfunction", "patternfunction"].includes(name)
+    ) {
+      this.expect("SYMBOL", "(", name + " 뒤에는 '('가 필요합니다.");
+      this.expect("SYMBOL", ")", name + "은(는) 인수를 받지 않습니다.");
+      this.expectBlockOpen(name + "() 뒤에는 '{'가 필요합니다.");
+
+      return this.parseImplicitFunction(name, token);
+    }
+
+    this.expect("SYMBOL", "(", name + " 뒤에는 '('가 필요합니다.");
+
+    const args = [];
+
+    while (!this.isAtEnd() && !this.isSymbol(")")) {
+      args.push(this.parseExpression());
+
+      if (!this.match("SYMBOL", ",")) break;
+    }
+
+    this.expect("SYMBOL", ")", name + "의 ')'가 필요합니다.");
+
+    const node = {
+      type: builtIn ? "FunctionCall" : "UserFunctionCall",
+      name,
+      arguments: args,
+      token
+    };
+
+    if (builtIn) this.validateBuiltIn(node);
+
+    return node;
+  }
+
+  parseImplicitFunction(name, token) {
+    const formulaTokens = [];
+    let depth = 1;
+
+    while (!this.isAtEnd() && depth > 0) {
+      if (this.check("SYMBOL", "{")) {
+        depth++;
+        formulaTokens.push(this.advance());
+      } else if (this.check("SYMBOL", "}")) {
+        depth--;
+
+        if (depth > 0) {
+          formulaTokens.push(this.advance());
+        } else {
+          this.advance();
+        }
+      } else if (this.check("END_DELIMITER")) {
+        break;
+      } else {
+        formulaTokens.push(this.advance());
+      }
+    }
+
+    if (depth !== 0) {
+      this.error(name + "의 닫는 중괄호가 없습니다.", token);
+    }
+
+    const meaningful = formulaTokens.filter(
+      t => t.type !== "WHITESPACE" &&
+           t.type !== "COMMENT"
+    );
+
+    if (meaningful.length === 0) {
+      this.error(name + " 안에 수식이 없습니다.", token);
+    }
+
+    for (const t of meaningful) {
+      if (
+        t.type === "OPERATOR" &&
+        ["<", ">", "<=", ">="].includes(t.value)
+      ) {
+        this.error(
+          name + "에서는 부등호를 사용할 수 없습니다.",
+          t
+        );
+      }
+    }
+
+    this.validateFormulaTokens(meaningful, name);
+
+    const types = {
+      shapefunction: "ShapeFunction",
+      pathfunction: "PathFunction",
+      patternfunction: "PatternFunction"
+    };
+
+    return {
+      type: types[name],
+      name,
+      formula: meaningful.map(t => t.lexeme).join(""),
+      formulaTokens: meaningful,
+      token
+    };
+  }
+
+  validateFormulaTokens(tokens, name) {
+    let depth = 0;
+
+    for (const t of tokens) {
+      if (t.type === "SYMBOL" && t.value === "(") depth++;
+      if (t.type === "SYMBOL" && t.value === ")") depth--;
+
+      if (depth < 0) {
+        this.error(
+          name + " 수식의 괄호가 올바르지 않습니다.",
+          t
+        );
+        depth = 0;
+      }
+    }
+
+    if (depth !== 0) {
+      this.error(
+        name + " 수식의 괄호가 닫히지 않았습니다.",
+        tokens[0]
+      );
+    }
+  }
+
+  validateBuiltIn(node) {
+    const signatures = {
+      position: 3,
+      move: 3,
+      size: 3,
+      rotation: 2,
+      Volume: 1,
+      color: 1,
+      opacity: 1,
+      hide: 1,
+      show: 1,
+      delete: 1,
+      timestop: 1,
+      integral3D: 1,
+      FormNumber: 1,
+      plane: 0,
+      shadow: 2,
+      time: 1
+    };
+
+    const expected = signatures[node.name];
+
+    if (
+      expected !== undefined &&
+      node.arguments.length !== expected
+    ) {
+      this.error(
+        node.name + "은(는) 인수를 " + expected + "개 받아야 합니다.",
+        node.token
+      );
+    }
+
+    if (node.name === "color") {
+      const arg = node.arguments[0];
+
+      if (
+        arg?.type !== "StringLiteral" ||
+        !/^#[0-9A-Fa-f]{6}$/.test(arg.value)
+      ) {
+        this.error(
+          'color에는 "#RRGGBB" 형식의 색상 코드가 필요합니다.',
+          node.token
+        );
+      }
+    }
+
+    if (node.name === "rotation") {
+      const axis = node.arguments[0];
+
+      if (
+        axis?.type !== "Identifier" ||
+        !["X", "Y", "Z"].includes(axis.name)
+      ) {
+        this.error(
+          "rotation의 첫 번째 인수는 X, Y, Z 중 하나여야 합니다.",
+          node.token
+        );
+      }
+    }
+
+    if (node.name === "integral3D") {
+      const n = node.arguments[0];
+
+      if (
+        n?.type === "NumberLiteral" &&
+        (!Number.isInteger(n.value) || n.value < 1 || n.value > 12)
+      ) {
+        this.error(
+          "integral3D의 값은 1부터 12까지의 정수여야 합니다.",
+          node.token
+        );
+      }
+    }
+
+    if (node.name === "shadow") {
+      const strength = node.arguments[0];
+
+      if (
+        strength?.type === "NumberLiteral" &&
+        (
+          strength.value < 0 ||
+          strength.value > 10 ||
+          Math.round(strength.value * 10) !== strength.value * 10
+        )
+      ) {
+        this.error(
+          "shadow의 강도는 0부터 10까지, 소수 첫째 자리까지 허용됩니다.",
+          node.token
+        );
+      }
+    }
+  }
+
+  validateObjectBody(body, token) {
+    const calls = body.filter(n => n.type === "FunctionCall");
+
+    const hasFormNumber = calls.some(n => n.name === "FormNumber");
+    const hasVolume = calls.some(n => n.name === "Volume");
+
+    const hasImplicit = body.some(n =>
+      [
+        "ShapeFunction",
+        "PathFunction",
+        "PatternFunction"
+      ].includes(n.type)
+    );
+
+    const sizeIndex = body.findIndex(
+      n => n.type === "FunctionCall" && n.name === "size"
+    );
+
+    const integralIndex = body.findIndex(
+      n => n.type === "FunctionCall" && n.name === "integral3D"
+    );
+
+    if (integralIndex >= 0 && sizeIndex > integralIndex) {
+      this.error(
+        "integral3D를 사용한다면 size()가 먼저 나와야 합니다.",
+        body[integralIndex].token
+      );
+    }
+
+    if (integralIndex >= 0 && sizeIndex < 0) {
+      this.error(
+        "integral3D 앞에는 size()가 필요합니다.",
+        body[integralIndex].token
+      );
+    }
+
+    if (hasFormNumber && (hasVolume || hasImplicit)) {
+      this.error(
+        "FormNumber를 사용할 때는 Volume 및 암시적 함수와 함께 사용할 수 없습니다.",
+        token
+      );
+    }
+  }
+
+  parseExpression(minPrecedence = 0) {
+    let left = this.parseUnary();
+
+    const precedence = {
+      "==": 1,
+      "<": 1,
+      ">": 1,
+      "<=": 1,
+      ">=": 1,
+      "+": 2,
+      "-": 2,
+      "*": 3,
+      "/": 3,
+      "^": 4
+    };
+
+    while (
+      this.check("OPERATOR") &&
+      (precedence[this.current().value] ?? -1) >= minPrecedence
+    ) {
+      const operator = this.advance();
+      const p = precedence[operator.value];
+
+      const right = this.parseExpression(
+        operator.value === "^" ? p : p + 1
+      );
+
+      left = {
+        type: "BinaryExpression",
+        operator: operator.value,
+        left,
+        right,
+        token: operator
+      };
+    }
+
+    return left;
+  }
+
+  parseUnary() {
+    if (
+      this.check("OPERATOR", "-") ||
+      this.check("OPERATOR", "+")
+    ) {
+      const operator = this.advance();
+
+      return {
+        type: "UnaryExpression",
+        operator: operator.value,
+        argument: this.parseUnary(),
+        token: operator
+      };
+    }
+
+    return this.parsePrimary();
+  }
+
+  parsePrimary() {
+    if (this.match("NUMBER")) {
+      return {
+        type: "NumberLiteral",
+        value: this.previous().value,
+        token: this.previous()
+      };
+    }
+
+    if (this.match("STRING")) {
+      return {
+        type: "StringLiteral",
+        value: this.previous().value,
+        token: this.previous()
+      };
+    }
+
+    if (this.match("IDENTIFIER")) {
+      return {
+        type: "Identifier",
+        name: this.previous().value,
+        token: this.previous()
+      };
+    }
+
+    if (this.match("SYMBOL", "(")) {
+      const expression = this.parseExpression();
+
+      this.expect(
+        "SYMBOL",
+        ")",
+        "수식의 ')'가 필요합니다."
+      );
+
+      return {
+        type: "GroupingExpression",
+        expression
+      };
+    }
+
+    this.error("수식이 올바르지 않습니다.", this.current());
+
+    const bad = this.advance();
+
+    return {
+      type: "InvalidExpression",
+      token: bad
+    };
+  }
+
+  static parse(sourceOrTokens) {
+    let lexical;
+
+    if (typeof sourceOrTokens === "string") {
+      lexical = CubaseLexer.tokenize(sourceOrTokens);
+    } else {
+      lexical = {
+        tokens: sourceOrTokens || [],
+        errors: []
+      };
+    }
+
+    const parser = new CubaseParser(lexical.tokens);
+    const parsed = parser.parse();
+
+    return {
+      ast: parsed.ast,
+      errors: [...lexical.errors, ...parsed.errors],
+      tokens: lexical.tokens
+    };
+  }
+}
+
+/* =========================================================
+   CUBASE INTERPRETER
+========================================================= */
+
+class CubaseInterpreter {
+  constructor(options = {}) {
+    this.objects = new Map();
+    this.functions = new Map();
+    this.variables = new Map();
+    this.events = [];
+
+    this.currentObject = null;
+    this.maxIterations = options.maxIterations ?? 10000;
+    this.maxCallDepth = options.maxCallDepth ?? 100;
+
+    this.loopDepth = 0;
+    this.callDepth = 0;
+  }
+
+  error(message, node = null) {
+    const token = node?.token;
+    const e = new Error(message);
+
+    e.line = token?.line ?? 1;
+    e.column = token?.column ?? 1;
+
+    throw e;
+  }
+
+  clone(value) {
+    if (value === null || typeof value !== "object") {
+      return value;
+    }
+
+    if (Array.isArray(value)) {
+      return value.map(v => this.clone(v));
+    }
+
+    const result = {};
+
+    for (const key of Object.keys(value)) {
+      result[key] = this.clone(value[key]);
+    }
+
+    return result;
+  }
+
+  number(value, name, node) {
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      this.error(name + "에는 유효한 숫자가 필요합니다.", node);
+    }
+
+    return value;
+  }
+
+  getObject(name, node) {
+    if (typeof name !== "string" || !this.objects.has(name)) {
+      this.error("존재하지 않는 객체입니다: " + name, node);
+    }
+
+    return this.objects.get(name);
+  }
+
+  async run(input) {
+    const result = input?.ast ? input : null;
+    const ast = result ? result.ast : input;
+
+    if (result?.errors?.length) {
+      throw new Error("문법 오류가 있어 실행할 수 없습니다.");
+    }
+
+    if (!ast || ast.type !== "Program") {
+      throw new Error("올바른 Cubase AST가 아닙니다.");
+    }
+
+    this.objects.clear();
+    this.functions.clear();
+    this.variables.clear();
+    this.events = [];
+
+    this.currentObject = null;
+    this.loopDepth = 0;
+    this.callDepth = 0;
+
+    for (const node of ast.body) {
+      if (node.type === "FunctionDefinition") {
+        this.functions.set(node.name, node);
+      }
+    }
+
+    await this.executeBlock(ast.body);
+
+    return {
+      objects: Array.from(this.objects.values()).map(
+        object => this.clone(object)
+      ),
+      events: this.clone(this.events)
+    };
+  }
+
+  async executeBlock(body = []) {
+    for (const node of body) {
+      await this.execute(node);
+    }
+  }
+
+  async execute(node) {
+    if (!node) return;
+
+    switch (node.type) {
+      case "CreateStatement":
+        return this.createObject(node);
+
+      case "ChangeStatement":
+        return this.changeObject(node);
+
+      case "RepeatStatement":
+        return this.repeat(node);
+
+      case "InfiniteLoopStatement":
+        return this.excel(node);
+
+      case "BreakStatement":
+        if (this.loopDepth === 0) {
+          this.error("break는 반복문 안에서만 사용할 수 있습니다.", node);
+        }
+        throw { cubaseBreak: true };
+
+      case "IfStatement":
+        return this.executeIf(node);
+
+      case "FunctionDefinition":
+        return;
+
+      case "FunctionCall":
+        return this.callBuiltIn(node);
+
+      case "UserFunctionCall":
+        return this.callUserFunction(node);
+
+      case "ShapeFunction":
+      case "PathFunction":
+      case "PatternFunction":
+        return this.setImplicitFunction(node);
+
+      default:
+        this.error("지원하지 않는 AST 노드: " + node.type, node);
+    }
+  }
+
+  async createObject(node) {
+    const name = node.name;
+
+    if (!name) this.error("객체 이름이 필요합니다.", node);
+
+    if (this.objects.has(name)) {
+      this.error("이미 존재하는 객체입니다: " + name, node);
+    }
+
+    const object = {
+      name,
+      position: [0, 0, 0],
+      size: [1, 1, 1],
+      rotation: {
+        axis: "Z",
+        angle: 0
+      },
+      volume: null,
+      color: "#FFFFFF",
+      opacity: 1,
+      visible: true,
+      geometry: null,
+      shadow: null,
+      functions: {},
+      transition: null
+    };
+
+    this.objects.set(name, object);
+
+    const previous = this.currentObject;
+    this.currentObject = object;
+
+    this.events.push({
+      type: "create",
+      name
+    });
+
+    try {
+      await this.executeBlock(node.body);
+    } finally {
+      this.currentObject = previous;
+    }
+  }
+
+  async changeObject(node) {
+    const object = this.getObject(node.name, node);
+
+    const duration = this.number(
+      this.evaluate(node.duration),
+      "change time",
+      node
+    );
+
+    if (duration < 0) {
+      this.error("변경 시간은 음수일 수 없습니다.", node);
+    }
+
+    const before = this.clone(object);
+    const previous = this.currentObject;
+
+    this.currentObject = object;
+
+    try {
+      await this.executeBlock(node.body);
+    } finally {
+      this.currentObject = previous;
+    }
+
+    const after = this.clone(object);
+
+    object.transition = {
+      duration,
+      from: before,
+      to: after
+    };
+
+    this.events.push({
+      type: "change",
+      name: node.name,
+      duration,
+      from: before,
+      to: after
+    });
+  }
+
+  async repeat(node) {
+    const count = this.number(
+      this.evaluate(node.count),
+      "repeat",
+      node
+    );
+
+    if (!Number.isInteger(count) || count < 0) {
+      this.error("repeat 횟수는 0 이상의 정수여야 합니다.", node);
+    }
+
+    if (count > this.maxIterations) {
+      this.error("repeat 반복 횟수가 너무 큽니다.", node);
+    }
+
+    this.loopDepth++;
+
+    try {
+      for (let i = 0; i < count; i++) {
+        try {
+          await this.executeBlock(node.body);
+        } catch (e) {
+          if (e?.cubaseBreak) break;
+          throw e;
+        }
+      }
+    } finally {
+      this.loopDepth--;
+    }
+  }
+
+  async excel(node) {
+    this.loopDepth++;
+
+    try {
+      for (let i = 0; i < this.maxIterations; i++) {
+        try {
+          await this.executeBlock(node.body);
+        } catch (e) {
+          if (e?.cubaseBreak) return;
+          throw e;
+        }
+      }
+
+      this.error(
+        "excel 반복 안전 한도에 도달했습니다.",
+        node
+      );
+    } finally {
+      this.loopDepth--;
+    }
+  }
+
+  async executeIf(node) {
+    const condition = this.evaluate(node.condition);
+
+    if (condition) {
+      await this.executeBlock(node.thenBody);
+    } else if (node.elseBody) {
+      await this.executeBlock(node.elseBody);
+    }
+  }
+
+  async callUserFunction(node) {
+    const fn = this.functions.get(node.name);
+
+    if (!fn) {
+      this.error("정의되지 않은 함수: " + node.name, node);
+    }
+
+    if (this.callDepth >= this.maxCallDepth) {
+      this.error("함수 호출 깊이 제한 초과", node);
+    }
+
+    const args = node.arguments.map(
+      arg => this.evaluate(arg)
+    );
+
+    if (args.length !== fn.parameters.length) {
+      this.error("함수 인수 개수가 올바르지 않습니다.", node);
+    }
+
+    const previousVariables = this.variables;
+    this.variables = new Map(previousVariables);
+
+    this.callDepth++;
+
+    try {
+      fn.parameters.forEach((parameter, index) => {
+        this.variables.set(parameter, args[index]);
+      });
+
+      await this.executeBlock(fn.body);
+    } finally {
+      this.variables = previousVariables;
+      this.callDepth--;
+    }
+  }
+
+  async callBuiltIn(node) {
+    const name = node.name;
+
+    const args = node.arguments.map(
+      arg => this.evaluate(arg)
+    );
+
+    const objectFunctions = [
+      "position", "move", "size", "rotation",
+      "Volume", "color", "opacity",
+      "integral3D", "FormNumber", "shadow"
+    ];
+
+    if (objectFunctions.includes(name) && !this.currentObject) {
+      this.error(name + "은 객체 안에서 사용해야 합니다.", node);
+    }
+
+    const object = this.currentObject;
+
+    switch (name) {
+      case "position": {
+        const values = args.map(
+          v => this.number(v, name, node)
+        );
+
+        this.checkCoordinatePrecision(values, node);
+        object.position = values;
+        break;
+      }
+
+      case "move": {
+        const values = args.map(
+          v => this.number(v, name, node)
+        );
+
+        this.checkCoordinatePrecision(values, node);
+
+        object.position = object.position.map(
+          (v, i) => v + values[i]
+        );
+        break;
+      }
+
+      case "size":
+        object.size = args.map(
+          v => this.number(v, name, node)
+        );
+        break;
+
+      case "rotation":
+        if (!["X", "Y", "Z"].includes(args[0])) {
+          this.error("회전축은 X, Y, Z 중 하나여야 합니다.", node);
+        }
+
+        object.rotation = {
+          axis: args[0],
+          angle: this.number(args[1], name, node)
+        };
+        break;
+
+      case "Volume":
+        object.volume = this.number(args[0], name, node);
+        break;
+
+      case "color":
+        if (
+          typeof args[0] !== "string" ||
+          !/^#[0-9A-Fa-f]{6}$/.test(args[0])
+        ) {
+          this.error("올바른 HEX 색상 코드가 아닙니다.", node);
+        }
+
+        object.color = args[0];
+        break;
+
+      case "opacity":
+        object.opacity = this.number(args[0], name, node);
+        break;
+
+      case "integral3D": {
+        const n = this.number(args[0], name, node);
+
+        if (!Number.isInteger(n) || n < 1 || n > 12) {
+          this.error("integral3D는 1~12만 사용할 수 있습니다.", node);
+        }
+
+        object.geometry = {
+          type: "integral3D",
+          number: n
+        };
+        break;
+      }
+
+      case "FormNumber":
+        object.geometry = {
+          type: "FormNumber",
+          number: this.number(args[0], name, node)
+        };
+        break;
+
+      case "shadow": {
+        const strength = this.number(args[0], name, node);
+        const angle = this.number(args[1], name, node);
+
+        if (
+          strength < 0 ||
+          strength > 10 ||
+          Math.round(strength * 10) !== strength * 10
+        ) {
+          this.error(
+            "shadow 강도는 0~10, 소수 첫째 자리까지 가능합니다.",
+            node
+          );
+        }
+
+        object.shadow = { strength, angle };
+        break;
+      }
+
+      case "hide":
+        this.getObject(args[0], node).visible = false;
+        break;
+
+      case "show":
+        this.getObject(args[0], node).visible = true;
+        break;
+
+      case "delete":
+        this.getObject(args[0], node);
+        this.objects.delete(args[0]);
+        break;
+
+      case "plane":
+        this.events.push({ type: "plane" });
+        break;
+
+      case "timestop": {
+        const seconds = this.number(args[0], name, node);
+
+        if (seconds < 0) {
+          this.error("대기 시간은 음수일 수 없습니다.", node);
+        }
+
+        await new Promise(resolve =>
+          setTimeout(resolve, seconds * 1000)
+        );
+        break;
+      }
+
+      case "time":
+        return this.number(args[0], name, node);
+
+      default:
+        this.error("지원하지 않는 함수: " + name, node);
+    }
+
+    this.events.push({
+      type: "function",
+      name,
+      arguments: args,
+      object: object?.name ?? null
+    });
+  }
+
+  checkCoordinatePrecision(values, node) {
+    for (const value of values) {
+      if (Math.round(value * 10) !== value * 10) {
+        this.error(
+          "position과 move는 소수 첫째 자리까지만 허용됩니다.",
+          node
+        );
+      }
+    }
+  }
+
+  setImplicitFunction(node) {
+    if (!this.currentObject) {
+      this.error(node.name + "은 객체 안에서 사용해야 합니다.", node);
+    }
+
+    this.currentObject.functions[node.type] = {
+      name: node.name,
+      formula: node.formula,
+      formulaTokens: node.formulaTokens
+    };
+
+    this.events.push({
+      type: "implicit-function",
+      name: node.name,
+      object: this.currentObject.name,
+      formula: node.formula
+    });
+  }
+
+  evaluate(node) {
+    if (node == null) return null;
+
+    if (
+      typeof node === "number" ||
+      typeof node === "string" ||
+      typeof node === "boolean"
+    ) {
+      return node;
+    }
+
+    switch (node.type) {
+      case "NumberLiteral":
+        return node.value;
+
+      case "StringLiteral":
+        return node.value;
+
+      case "Identifier":
+        if (this.variables.has(node.name)) {
+          return this.variables.get(node.name);
+        }
+
+        if (["X", "Y", "Z"].includes(node.name)) {
+          return node.name;
+        }
+
+        this.error("정의되지 않은 변수: " + node.name, node);
+        break;
+
+      case "GroupingExpression":
+        return this.evaluate(node.expression);
+
+      case "UnaryExpression": {
+        const value = this.evaluate(node.argument);
+
+        if (node.operator === "-") return -value;
+        if (node.operator === "+") return +value;
+
+        this.error("알 수 없는 단항 연산자입니다.", node);
+        break;
+      }
+
+      case "BinaryExpression": {
+        const left = this.evaluate(node.left);
+        const right = this.evaluate(node.right);
+
+        let result;
+
+        switch (node.operator) {
+          case "+":
+            result = left + right;
+            break;
+
+          case "-":
+            result = left - right;
+            break;
+
+          case "*":
+            result = left * right;
+            break;
+
+          case "/":
+            if (right === 0) {
+              this.error("0으로 나눌 수 없습니다.", node);
+            }
+
+            result = left / right;
+            break;
+
+          case "^":
+            result = left ** right;
+            break;
+
+          case "==":
+          case "=":
+            result = left === right;
+            break;
+
+          case "<":
+            result = left < right;
+            break;
+
+          case ">":
+            result = left > right;
+            break;
+
+          case "<=":
+            result = left <= right;
+            break;
+
+          case ">=":
+            result = left >= right;
+            break;
+
+          default:
+            this.error("알 수 없는 연산자: " + node.operator, node);
+        }
+
+        if (
+          typeof result === "number" &&
+          !Number.isFinite(result)
+        ) {
+          this.error("수식 결과가 유효하지 않습니다.", node);
+        }
+
+        return result;
+      }
+
+      case "InvalidExpression":
+        this.error("잘못된 수식입니다.", node);
+        break;
+
+      default:
+        this.error(
+          "지원하지 않는 수식 노드: " + node.type,
+          node
+        );
+    }
+  }
+
+  static async run(ast, options = {}) {
+    const interpreter = new CubaseInterpreter(options);
+    return interpreter.run(ast);
+  }
+}
+
+/* =========================================================
+   THREE.JS RENDERER
+========================================================= */
+
+const previewCanvas = document.getElementById("previewCanvas");
+const previewStatus = document.getElementById("previewStatus");
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#111a2a");
+
+const camera = new THREE.PerspectiveCamera(
+  45,
+  1,
+  0.1,
+  1000
+);
+
+camera.position.set(7, 6, 9);
+camera.lookAt(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  alpha: false
+});
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+previewCanvas.insertBefore(
+  renderer.domElement,
+  previewStatus
+);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+
+const directionalLight = new THREE.DirectionalLight(
+  0xffffff,
+  1.5
+);
+
+directionalLight.position.set(5, 8, 6);
+directionalLight.castShadow = true;
+scene.add(directionalLight);
+
+const grid = new THREE.GridHelper(
+  20,
+  20,
+  0x526987,
+  0x293b54
+);
+
+scene.add(grid);
+
+const axes = new THREE.AxesHelper(3);
+scene.add(axes);
+
+const renderedObjects = new Map();
+
+let animationFrame = null;
+let lastRenderTime = 0;
+
+function resizeRenderer() {
+  const width = Math.max(1, previewCanvas.clientWidth);
+  const height = Math.max(1, previewCanvas.clientHeight);
+
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(width, height, false);
+}
+
+const resizeObserver = new ResizeObserver(resizeRenderer);
+resizeObserver.observe(previewCanvas);
+resizeRenderer();
+
+function makeGeometry(data) {
+  const size = data.size || [1, 1, 1];
+
+  if (data.geometry?.type === "integral3D") {
+    const n = data.geometry.number;
+
+    switch (n) {
+      case 1:
+        return new THREE.BoxGeometry(1, 1, 1);
+
+      case 2:
+        return new THREE.ConeGeometry(0.7, 1, 3);
+
+      case 3:
+        return new THREE.ConeGeometry(0.7, 1, 4);
+
+      case 4:
+        return new THREE.ConeGeometry(0.7, 1, 5);
+
+      case 5:
+        return new THREE.ConeGeometry(0.7, 1, 6);
+
+      case 6:
+        return new THREE.CylinderGeometry(0.5, 0.5, 1, 3);
+
+      case 7:
+        return new THREE.CylinderGeometry(0.5, 0.5, 1, 4);
+
+      case 8:
+        return new THREE.CylinderGeometry(0.5, 0.5, 1, 5);
+
+      case 9:
+        return new THREE.CylinderGeometry(0.5, 0.5, 1, 6);
+
+      case 10:
+        return new THREE.SphereGeometry(0.5, 32, 24);
+
+      case 11:
+        return new THREE.ConeGeometry(0.5, 1, 32);
+
+      case 12:
+        return new THREE.CylinderGeometry(0.5, 0.5, 1, 32);
+
+      default:
+        return new THREE.BoxGeometry(1, 1, 1);
+    }
+  }
+
+  if (data.geometry?.type === "FormNumber") {
+    return new THREE.BoxGeometry(1, 1, 1);
+  }
+
+  return new THREE.BoxGeometry(1, 1, 1);
+}
+
+function axisRotation(object, rotation) {
+  const angle = THREE.MathUtils.degToRad(
+    rotation?.angle ?? 0
+  );
+
+  object.rotation.set(0, 0, 0);
+
+  switch (rotation?.axis) {
+    case "X":
+      object.rotation.x = angle;
+      break;
+
+    case "Y":
+      object.rotation.y = angle;
+      break;
+
+    default:
+      object.rotation.z = angle;
+      break;
+  }
+}
+
+function makeMesh(data) {
+  const geometry = makeGeometry(data);
+
+  const material = new THREE.MeshStandardMaterial({
+    color: data.color || "#FFFFFF",
+    transparent: (data.opacity ?? 1) < 1,
+    opacity: data.opacity ?? 1,
+    roughness: 0.55,
+    metalness: 0.05
+  });
+
+  const mesh = new THREE.Mesh(geometry, material);
+
+  mesh.name = data.name;
+  mesh.position.set(...(data.position || [0, 0, 0]));
+  mesh.scale.set(...(data.size || [1, 1, 1]));
+
+  axisRotation(mesh, data.rotation);
+
+  mesh.visible = data.visible !== false;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+
+  return mesh;
+}
+
+function clearRenderedObjects() {
+  for (const mesh of renderedObjects.values()) {
+    scene.remove(mesh);
+
+    mesh.geometry?.dispose();
+
+    if (Array.isArray(mesh.material)) {
+      mesh.material.forEach(m => m.dispose());
+    } else {
+      mesh.material?.dispose();
+    }
+  }
+
+  renderedObjects.clear();
+}
+
+function renderCubaseObjects(objects) {
+  clearRenderedObjects();
+
+  for (const data of objects) {
+    const mesh = makeMesh(data);
+
+    scene.add(mesh);
+    renderedObjects.set(data.name, mesh);
+  }
+
+  previewStatus.textContent =
+    objects.length + " OBJECT" + (objects.length === 1 ? "" : "S");
+}
+
+function animate() {
+  animationFrame = requestAnimationFrame(animate);
+
+  const now = performance.now();
+  const delta = Math.min((now - lastRenderTime) / 1000, 0.05);
+
+  lastRenderTime = now;
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+/* =========================================================
+   EDITOR CONTROLS
+========================================================= */
+
+const codeInput = document.getElementById("code");
+const lineNumbers = document.getElementById("lineNumbers");
+const message = document.getElementById("message");
+const errorPanel = document.getElementById("errorPanel");
+
+function updateLineNumbers() {
+  const count = Math.max(1, codeInput.value.split("\n").length);
+
+  lineNumbers.textContent = Array.from(
+    { length: count },
+    (_, i) => i + 1
+  ).join("\n");
+
+  lineNumbers.scrollTop = codeInput.scrollTop;
+}
+
+codeInput.addEventListener("input", updateLineNumbers);
+
+codeInput.addEventListener("scroll", () => {
+  lineNumbers.scrollTop = codeInput.scrollTop;
+});
+
+codeInput.addEventListener("keydown", event => {
+  if (event.key === "Tab") {
+    event.preventDefault();
+
+    const start = codeInput.selectionStart;
+    const end = codeInput.selectionEnd;
+    const value = codeInput.value;
+
+    codeInput.value =
+      value.slice(0, start) + "  " + value.slice(end);
+
+    codeInput.selectionStart =
+      codeInput.selectionEnd = start + 2;
+
+    updateLineNumbers();
+  }
+});
+
+updateLineNumbers();
+
+function showErrors(errors) {
+  errorPanel.style.display = "block";
+
+  errorPanel.textContent = errors.map(error =>
+    "Line " + error.line +
+    ", Column " + error.column +
+    ": " + error.message
+  ).join("\n");
+}
+
+function hideErrors() {
+  errorPanel.style.display = "none";
+  errorPanel.textContent = "";
+}
+
+function showRuntimeError(error) {
+  errorPanel.style.display = "block";
+
+  const location =
+    error.line
+      ? "Line " + error.line +
+        ", Column " + (error.column || 1) + "\n"
+      : "";
+
+  errorPanel.textContent =
+    location + (error.message || String(error));
+}
+
+async function runCubase() {
+  hideErrors();
+
+  const source = codeInput.value;
+
+  if (!source.trim()) {
+    message.textContent = "코드를 입력해 주세요.";
+    return;
+  }
+
+  message.textContent = "Lexing...";
+
+  try {
+    const lexical = CubaseLexer.tokenize(source);
+
+    if (lexical.errors.length > 0) {
+      showErrors(lexical.errors);
+      message.textContent = "Lexer error";
+      previewStatus.textContent = "ERROR";
+      return;
+    }
+
+    message.textContent = "Parsing...";
+
+    const parsed = CubaseParser.parse(lexical.tokens);
+
+    if (parsed.errors.length > 0) {
+      showErrors(parsed.errors);
+      message.textContent = "Parser error";
+      previewStatus.textContent = "ERROR";
+      return;
+    }
+
+    message.textContent = "Running Interpreter...";
+
+    const result = await CubaseInterpreter.run(parsed);
+
+    renderCubaseObjects(result.objects);
+
+    message.textContent =
+      "실행 완료 · " + result.objects.length + "개 객체";
+
+    previewStatus.textContent = "RUN SUCCESS";
+  } catch (error) {
+    showRuntimeError(error);
+    message.textContent = "Runtime error";
+    previewStatus.textContent = "ERROR";
+  }
+}
+
+document.getElementById("runButton").addEventListener(
+  "click",
+  runCubase
+);
+
+document.getElementById("incodeButton").addEventListener(
+  "click",
+  () => {
+    codeInput.focus();
+    message.textContent = "Code input";
+  }
+);
+
+/* =========================================================
+   FLOATING PREVIEW DRAG
+========================================================= */
+
+const workspace = document.getElementById("workspace");
+const preview = document.getElementById("preview");
+const previewHeader = document.getElementById("previewHeader");
+
+let dragging = false;
+let pointerOffsetX = 0;
+let pointerOffsetY = 0;
+
+previewHeader.addEventListener("pointerdown", event => {
+  if (event.button !== undefined && event.button !== 0) return;
+
+  dragging = true;
+
+  const rect = preview.getBoundingClientRect();
+
+  pointerOffsetX = event.clientX - rect.left;
+  pointerOffsetY = event.clientY - rect.top;
+
+  previewHeader.setPointerCapture(event.pointerId);
+  event.preventDefault();
+});
+
+previewHeader.addEventListener("pointermove", event => {
+  if (!dragging) return;
+
+  const area = workspace.getBoundingClientRect();
+
+  const maxX = Math.max(
+    0,
+    area.width - preview.offsetWidth
+  );
+
+  const maxY = Math.max(
+    0,
+    area.height - preview.offsetHeight
+  );
+
+  let x = event.clientX - area.left - pointerOffsetX;
+  let y = event.clientY - area.top - pointerOffsetY;
+
+  x = Math.max(0, Math.min(maxX, x));
+  y = Math.max(0, Math.min(maxY, y));
+
+  preview.style.left = x + "px";
+  preview.style.top = y + "px";
+  preview.style.right = "auto";
+});
+
+function stopDragging() {
+  dragging = false;
+}
+
+previewHeader.addEventListener("pointerup", stopDragging);
+previewHeader.addEventListener("pointercancel", stopDragging);
+
+/* =========================================================
+   STARTUP
+========================================================= */
+
+const starterCode = `\
+<-STATE cubase->
+create "my_cube" {
+  position(0, 0, 0)
+  size(3, 3, 3)
+  rotation(Z, 0)
+  Volume(27)
+  color("#FF0000")
+  opacity(1)
+}
+>-END cubase-<`;
+
+codeInput.value = starterCode;
+updateLineNumbers();
+
+message.textContent = "CUBASE editor ready";
+previewStatus.textContent = "READY";
+
+</script>
+</body>
+</html>
