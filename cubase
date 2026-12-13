@@ -68,9 +68,38 @@ html, body {
   font: 13px/22px monospace;
   user-select: none;
   white-space: pre;
+  position: relative;
+  z-index: 3;
 }
 
+/* 구문 강조 레이어 */
+#highlight {
+  position: absolute;
+  left: 43px;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 15px;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: pre;
+  overflow-wrap: normal;
+  font: 13px/22px monospace;
+  tab-size: 2;
+  color: #d4d4d4;
+  z-index: 1;
+}
+
+#highlightCode {
+  font: inherit;
+  white-space: inherit;
+}
+
+/* 실제 입력창 */
 #code {
+  position: relative;
+  z-index: 2;
   flex: 1;
   width: 0;
   height: 100%;
@@ -78,7 +107,8 @@ html, body {
   border: 0;
   outline: none;
   padding: 15px;
-  color: #e4ebfa;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
   background: transparent;
   font: 13px/22px monospace;
   tab-size: 2;
@@ -89,6 +119,44 @@ html, body {
 
 #code::placeholder {
   color: #68758d;
+  -webkit-text-fill-color: #68758d;
+}
+
+#code::selection {
+  background: #557db866;
+}
+
+/* 구문 색상 */
+.syntax-keyword {
+  color: #C586C0;
+}
+
+.syntax-function {
+  color: #DCDCAA;
+}
+
+.syntax-number {
+  color: #B5CEA8;
+}
+
+.syntax-string {
+  color: #CE9178;
+}
+
+.syntax-identifier {
+  color: #9CDCFE;
+}
+
+.syntax-comment {
+  color: #6A9955;
+}
+
+.syntax-delimiter {
+  color: #C586C0;
+}
+
+.syntax-normal {
+  color: #D4D4D4;
 }
 
 #preview {
@@ -234,7 +302,8 @@ html, body {
     font-size: 17px;
   }
 
-  #code {
+  #code,
+  #highlight {
     font-size: 12px;
   }
 }
@@ -250,6 +319,9 @@ html, body {
 
     <div id="editor">
       <div id="lineNumbers">1</div>
+
+      <pre id="highlight" aria-hidden="true"><code id="highlightCode"></code></pre>
+
       <textarea id="code" spellcheck="false" autocapitalize="off"
         autocomplete="off" autocorrect="off"
         placeholder="<-STATE cubase->
@@ -266,7 +338,6 @@ create &quot;my_cube&quot; {
       <div id="previewHeader">
         <span id="previewTitle">Preview</span>
 
-        <!-- 네 방향 바깥쪽 삼각 화살표 -->
         <svg id="dragIcon" viewBox="0 0 24 24"
              fill="none" stroke="#dce8fa"
              stroke-width="1.5" stroke-linecap="round"
@@ -725,6 +796,105 @@ class CubaseLexer {
     return new CubaseLexer(source).tokenize();
   }
 }
+
+/* =========================================================
+   SYNTAX HIGHLIGHT
+========================================================= */
+
+const codeInput = document.getElementById("code");
+const lineNumbers = document.getElementById("lineNumbers");
+const highlight = document.getElementById("highlight");
+const highlightCode = document.getElementById("highlightCode");
+
+function escapeHTML(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getSyntaxClass(token) {
+  switch (token.type) {
+    case "KEYWORD":
+      return "syntax-keyword";
+
+    case "FUNCTION":
+      return "syntax-function";
+
+    case "NUMBER":
+      return "syntax-number";
+
+    case "STRING":
+      return token.quote === '"'
+        ? "syntax-string"
+        : "syntax-normal";
+
+    case "IDENTIFIER":
+      return "syntax-identifier";
+
+    case "COMMENT":
+      return "syntax-comment";
+
+    case "START_DELIMITER":
+    case "END_DELIMITER":
+      return "syntax-delimiter";
+
+    default:
+      return "syntax-normal";
+  }
+}
+
+function updateHighlight() {
+  const source = codeInput.value;
+  const result = CubaseLexer.tokenize(source);
+
+  let html = "";
+  let cursor = 0;
+
+  for (const token of result.tokens) {
+    if (token.offset > cursor) {
+      html += escapeHTML(
+        source.slice(cursor, token.offset)
+      );
+    }
+
+    const raw = source.slice(
+      token.offset,
+      token.endOffset
+    );
+
+    const className = getSyntaxClass(token);
+
+    html +=
+      '<span class="' + className + '">' +
+      escapeHTML(raw) +
+      '</span>';
+
+    cursor = token.endOffset;
+  }
+
+  if (cursor < source.length) {
+    html += escapeHTML(source.slice(cursor));
+  }
+
+  if (source.endsWith("\n")) {
+    html += "\n";
+  }
+
+  highlightCode.innerHTML = html;
+  syncHighlightScroll();
+}
+
+function syncHighlightScroll() {
+  highlight.scrollTop = codeInput.scrollTop;
+  highlight.scrollLeft = codeInput.scrollLeft;
+}
+
+codeInput.addEventListener("input", updateHighlight);
+
+codeInput.addEventListener("scroll", syncHighlightScroll);
 
 /* =========================================================
    CUBASE PARSER
@@ -2236,8 +2406,6 @@ resizeObserver.observe(previewCanvas);
 resizeRenderer();
 
 function makeGeometry(data) {
-  const size = data.size || [1, 1, 1];
-
   if (data.geometry?.type === "integral3D") {
     const n = data.geometry.number;
 
@@ -2385,8 +2553,6 @@ animate();
    EDITOR CONTROLS
 ========================================================= */
 
-const codeInput = document.getElementById("code");
-const lineNumbers = document.getElementById("lineNumbers");
 const message = document.getElementById("message");
 const errorPanel = document.getElementById("errorPanel");
 
@@ -2405,6 +2571,7 @@ codeInput.addEventListener("input", updateLineNumbers);
 
 codeInput.addEventListener("scroll", () => {
   lineNumbers.scrollTop = codeInput.scrollTop;
+  syncHighlightScroll();
 });
 
 codeInput.addEventListener("keydown", event => {
@@ -2422,10 +2589,9 @@ codeInput.addEventListener("keydown", event => {
       codeInput.selectionEnd = start + 2;
 
     updateLineNumbers();
+    updateHighlight();
   }
 });
-
-updateLineNumbers();
 
 function showErrors(errors) {
   errorPanel.style.display = "block";
@@ -2594,7 +2760,9 @@ create "my_cube" {
 >-END cubase-<`;
 
 codeInput.value = starterCode;
+
 updateLineNumbers();
+updateHighlight();
 
 message.textContent = "CUBASE editor ready";
 previewStatus.textContent = "READY";
