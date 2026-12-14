@@ -1,920 +1,725 @@
+
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>CUBASE editor</title>
+<title>CUBASE Editor</title>
 
 <style>
 *{box-sizing:border-box}
-html,body{width:100%;height:100%;margin:0;overflow:hidden;font-family:Arial,sans-serif;background:#101522;color:#edf2ff}
-#app{width:100%;height:100%;display:flex;flex-direction:column}
-#header{height:52px;min-height:52px;display:flex;align-items:center;padding:0 17px;background:#182236;border-bottom:1px solid #303d55;font-size:19px;font-weight:bold;letter-spacing:.4px}
-#workspace{position:relative;flex:1;min-height:0;overflow:hidden;background:#101522}
-#editor{position:absolute;inset:0;display:flex;background:#101522}
-#lineNumbers{width:43px;flex-shrink:0;overflow:hidden;padding:15px 8px 15px 0;text-align:right;color:#65738c;background:#131c2d;border-right:1px solid #26334a;font:13px/22px monospace;user-select:none;white-space:pre;position:relative;z-index:3}
-#highlight{position:absolute;left:43px;right:0;top:0;bottom:0;margin:0;padding:15px;overflow:hidden;pointer-events:none;white-space:pre;overflow-wrap:normal;font:13px/22px monospace;tab-size:2;color:#d4d4d4;z-index:1}
-#highlightCode{font:inherit;white-space:inherit}
-#code{position:relative;z-index:2;flex:1;width:0;height:100%;resize:none;border:0;outline:none;padding:15px;color:transparent;-webkit-text-fill-color:transparent;background:transparent;font:13px/22px monospace;tab-size:2;white-space:pre;overflow:auto;caret-color:#8bbcff}
-#code::placeholder{color:#68758d;-webkit-text-fill-color:#68758d}
-#code::selection{background:#557db866}
-.syntax-keyword{color:#C586C0}
-.syntax-function{color:#DCDCAA}
-.syntax-number{color:#B5CEA8}
-.syntax-string{color:#CE9178}
-.syntax-identifier{color:#9CDCFE}
-.syntax-comment{color:#6A9955}
-.syntax-delimiter{color:#C586C0}
-.syntax-normal{color:#D4D4D4}
-
-#preview{position:absolute;z-index:10;top:16px;right:14px;width:180px;height:155px;min-width:130px;min-height:110px;max-width:calc(100% - 12px);max-height:calc(100% - 12px);display:flex;flex-direction:column;background:#1a263b;border:1px solid #536782;border-radius:9px;overflow:hidden;box-shadow:0 5px 22px #0008}
-#previewHeader{height:29px;min-height:29px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;background:#263750;border-bottom:1px solid #536782;cursor:grab;touch-action:none;user-select:none}
-#previewHeader:active{cursor:grabbing}
-#previewTitle{font-size:11px;font-weight:bold;letter-spacing:.4px}
-#previewCanvas{flex:1;min-height:0;position:relative;background:#111a2a}
+html,body{
+  width:100%;height:100%;margin:0;overflow:hidden;
+  font-family:Arial,sans-serif;background:#11151d;color:#e9edf5
+}
+header{
+  height:48px;background:#1b2230;border-bottom:1px solid #30394a;
+  display:flex;align-items:center;padding:0 15px;font-weight:bold;
+  letter-spacing:.5px
+}
+main{height:calc(100% - 102px);position:relative;display:flex}
+#editor{
+  width:100%;height:100%;position:relative;display:flex;
+  background:#11151d;overflow:hidden
+}
+#lineNumbers{
+  width:42px;flex-shrink:0;padding:15px 8px;
+  color:#697587;text-align:right;font:14px/22px monospace;
+  background:#151b26;overflow:hidden;white-space:pre
+}
+#code{
+  flex:1;height:100%;resize:none;border:0;outline:0;
+  padding:15px;color:#e5eaf3;background:transparent;
+  font:14px/22px monospace;white-space:pre;overflow:auto;
+  tab-size:2;caret-color:#fff
+}
+#preview{
+  position:absolute;right:12px;top:12px;
+  width:min(48%,430px);height:min(55%,390px);
+  background:#171e2a;border:1px solid #3b4659;
+  border-radius:12px;overflow:hidden;z-index:5;
+  box-shadow:0 8px 30px #0008;display:flex;flex-direction:column
+}
+#preview.fullscreen{
+  position:fixed;inset:0!important;width:100%!important;
+  height:100%!important;max-width:none;max-height:none;
+  border:0;border-radius:0;z-index:1000
+}
+#previewHead{
+  height:38px;flex-shrink:0;background:#222c3b;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 12px;touch-action:none;font-size:12px;
+  font-weight:bold;letter-spacing:1px
+}
+#closePreview{
+  border:0;background:#39465a;color:white;border-radius:6px;
+  padding:5px 10px;font-size:12px
+}
+#previewCanvas{flex:1;min-height:0;position:relative}
 #previewCanvas canvas{display:block;width:100%;height:100%}
-#previewStatus{position:absolute;left:5px;bottom:4px;font-size:9px;color:#b9c8df;pointer-events:none;text-shadow:0 1px 3px #000}
-#closePreview{display:none;border:0;background:transparent;color:white;font-size:17px;padding:0 5px}
-#preview.fullscreen{position:fixed;inset:0!important;width:100%!important;height:100%!important;max-width:none;max-height:none;border:0;border-radius:0;z-index:1000}
-#preview.fullscreen #previewHeader{height:45px;min-height:45px;cursor:default}
-#preview.fullscreen #closePreview{display:block}
-#preview.fullscreen #previewTitle{font-size:14px}
-#bottom{height:48px;min-height:48px;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 12px;background:#182236;border-top:1px solid #303d55}
-.action{border:1px solid #526783;background:#263750;color:#edf2ff;border-radius:6px;padding:7px 15px;font-size:11px;font-weight:bold;cursor:pointer}
-.action:active{background:#3b567a}
-#runButton{background:#3269a5;border-color:#568fcf}
-#message{margin-right:auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#9aabc4;font-size:10px}
-#errorPanel{display:none;position:absolute;z-index:20;left:8px;right:8px;bottom:8px;max-height:35%;overflow:auto;padding:9px;border:1px solid #a44c59;border-radius:7px;background:#351e2a;color:#ffd9df;font:11px/1.6 monospace;white-space:pre-wrap}
-@media(max-width:500px){
-#preview{width:155px;height:130px}
-#header{font-size:17px}
-#code,#highlight{font-size:12px}
+footer{
+  height:54px;background:#1b2230;border-top:1px solid #30394a;
+  display:flex;align-items:center;justify-content:flex-end;
+  gap:10px;padding:0 14px
+}
+footer button{
+  border:0;border-radius:8px;padding:10px 22px;
+  font-weight:bold;color:white;background:#3c70d5
+}
+footer button:last-child{background:#39465a}
+#errorPanel{
+  position:absolute;left:12px;bottom:12px;z-index:8;
+  max-width:calc(100% - 24px);max-height:35%;
+  overflow:auto;background:#351e26;color:#ffb8c2;
+  border:1px solid #80404c;border-radius:8px;
+  padding:10px 13px;font:12px/1.5 monospace;
+  display:none;white-space:pre-wrap
+}
+#status{
+  margin-right:auto;color:#9ba9bd;font-size:11px
+}
+@media(max-width:600px){
+  #preview{width:48%;height:35%;right:8px;top:8px}
+  #preview.fullscreen{width:100%;height:100%}
+  #code{font-size:13px}
 }
 </style>
 </head>
 
 <body>
-<div id="app">
-<header id="header">CUBASE editor</header>
+<header>CUBASE EDITOR</header>
 
-<main id="workspace">
-<div id="editor">
-<div id="lineNumbers">1</div>
-<pre id="highlight" aria-hidden="true"><code id="highlightCode"></code></pre>
-<textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
-</div>
+<main>
+  <section id="editor">
+    <div id="lineNumbers">1</div>
+    <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  </section>
 
-<section id="preview">
-<div id="previewHeader">
-<span id="previewTitle">Preview</span>
-<button id="closePreview" title="편집 화면으로 돌아가기">×</button>
-<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#dce8fa" stroke-width="1.5">
-<path d="M12 2L9 5h2v4h2V5h2zM12 22l-3-3h2v-4h2v4h2zM2 12l3-3v2h4v2H5v2zM22 12l-3-3v2h-4v2h4v2z" fill="#dce8fa" stroke="none"/>
-</svg>
-</div>
-<div id="previewCanvas">
-<div id="previewStatus">READY</div>
-</div>
-</section>
+  <section id="preview">
+    <div id="previewHead">
+      <span>3D PREVIEW</span>
+      <button id="closePreview">BACK</button>
+    </div>
+    <div id="previewCanvas"></div>
+  </section>
 
-<div id="errorPanel"></div>
+  <div id="errorPanel"></div>
 </main>
 
-<footer id="bottom">
-<div id="message">Ready</div>
-<button class="action" id="runButton">RUN</button>
-<button class="action" id="incodeButton">INCODE</button>
+<footer>
+  <span id="status">Ready</span>
+  <button id="runButton">RUN</button>
+  <button id="incodeButton">INCODE</button>
 </footer>
-</div>
 
 <script type="module">
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 
 /* =====================================================
-   ELEMENTS
+   CUBASE CORE
 ===================================================== */
-
-const $ = id => document.getElementById(id);
-
-const codeInput = $("code");
-const lineNumbers = $("lineNumbers");
-const highlight = $("highlight");
-const highlightCode = $("highlightCode");
-const preview = $("preview");
-const previewCanvas = $("previewCanvas");
-const previewStatus = $("previewStatus");
-const message = $("message");
-const errorPanel = $("errorPanel");
-
-const START = "<-STATE cubase->";
-const END = ">-END cubase-<";
-
-const KEYWORDS = new Set([
-  "create","change","repeat","excel","break","if","else","def"
-]);
 
 const FUNCTIONS = new Set([
   "position","move","size","rotation","Volume",
   "color","opacity","hide","show","delete",
   "timestop","shapefunction","pathfunction",
-  "patternfunction","integral3D","FormNumber",
-  "plane","shadow","time"
+  "patternfunction","integral3D","plane","shadow","time"
 ]);
+
+const KEYWORDS = new Set([
+  "create","change","repeat","excel","break",
+  "if","else","def","return"
+]);
+
+const START = "<-STATE cubase->";
+const END = ">-END cubase-<";
+
+class CubaseError extends Error {
+  constructor(message,line=1){
+    super(message);
+    this.line=line;
+  }
+}
+
+/* =====================================================
+   SAFE MATHEMATICAL EXPRESSION ENGINE
+===================================================== */
+
+function mathTokens(source){
+  const tokens=[];
+  const re=/\s*(<=|>=|==|!=|\*\*|[()+\-*/^<>,]|(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|[A-Za-z_]\w*)/gy;
+  let i=0;
+
+  while(i<source.length){
+    re.lastIndex=i;
+    const m=re.exec(source);
+    if(!m) throw new Error("Invalid expression near: "+source.slice(i,i+12));
+    tokens.push(m[1]);
+    i=re.lastIndex;
+  }
+  return tokens;
+}
+
+function evaluateMath(source,variables={}){
+  const t=mathTokens(source);
+  let p=0;
+
+  const peek=()=>t[p];
+  const take=()=>t[p++];
+
+  function primary(){
+    const v=take();
+    if(v===undefined) throw new Error("Unexpected end of expression");
+
+    if(v==="+") return unary();
+    if(v==="-") return -unary();
+
+    if(v==="("){
+      const n=compare();
+      if(take()!==")") throw new Error("Missing )");
+      return n;
+    }
+
+    if(!Number.isNaN(Number(v))) return Number(v);
+
+    if(Object.hasOwn(variables,v)) return variables[v];
+
+    const constants={
+      pi:Math.PI,PI:Math.PI,e:Math.E,
+      true:1,false:0
+    };
+    if(Object.hasOwn(constants,v)) return constants[v];
+
+    const functions={
+      sin:Math.sin,cos:Math.cos,tan:Math.tan,
+      sqrt:Math.sqrt,abs:Math.abs,
+      floor:Math.floor,ceil:Math.ceil,
+      round:Math.round,log:Math.log,
+      exp:Math.exp
+    };
+
+    if(functions[v] && peek()==="("){
+      take();
+      const n=compare();
+      if(take()!==")") throw new Error("Missing ) after "+v);
+      return functions[v](n);
+    }
+
+    throw new Error("Unknown variable or function: "+v);
+  }
+
+  function unary(){return primary()}
+
+  function power(){
+    let a=primary();
+    if(peek()==="^" || peek()==="**"){
+      take();
+      a=Math.pow(a,power());
+    }
+    return a;
+  }
+
+  function multiply(){
+    let a=power();
+    while(peek()==="*" || peek()==="/"){
+      const op=take(),b=power();
+      a=op==="*"?a*b:a/b;
+    }
+    return a;
+  }
+
+  function add(){
+    let a=multiply();
+    while(peek()==="+" || peek()==="-"){
+      const op=take(),b=multiply();
+      a=op==="+"?a+b:a-b;
+    }
+    return a;
+  }
+
+  function compare(){
+    let a=add();
+    while(["==","!=","<",">","<=",">="].includes(peek())){
+      const op=take(),b=add();
+      if(op==="==") a=a===b?1:0;
+      if(op==="!=") a=a!==b?1:0;
+      if(op==="<") a=a<b?1:0;
+      if(op===">") a=a>b?1:0;
+      if(op==="<=") a=a<=b?1:0;
+      if(op===">=") a=a>=b?1:0;
+    }
+    return a;
+  }
+
+  const result=compare();
+  if(p<t.length) throw new Error("Unexpected token: "+peek());
+  return result;
+}
 
 /* =====================================================
    LEXER
 ===================================================== */
 
-class CubaseLexer {
+class Lexer{
   constructor(source){
-    this.source=String(source);
+    this.source=source;
     this.tokens=[];
-    this.errors=[];
     this.i=0;
     this.line=1;
-    this.col=1;
-  }
-
-  current(){return this.source[this.i]??null}
-  peek(n=1){return this.source[this.i+n]??null}
-  end(){return this.i>=this.source.length}
-
-  mark(){
-    return {offset:this.i,line:this.line,column:this.col};
-  }
-
-  advance(){
-    if(this.end())return null;
-    const c=this.source[this.i++];
-    if(c==="\n"){this.line++;this.col=1}
-    else this.col++;
-    return c;
-  }
-
-  add(type,value,start,extra={}){
-    this.tokens.push({
-      type,value,
-      lexeme:this.source.slice(start.offset,this.i),
-      offset:start.offset,
-      endOffset:this.i,
-      line:start.line,
-      column:start.column,
-      ...extra
-    });
-  }
-
-  error(msg,start){
-    this.errors.push({
-      message:msg,
-      line:start.line,
-      column:start.column,
-      offset:start.offset
-    });
   }
 
   tokenize(){
-    while(!this.end()){
-      const start=this.mark();
-      const c=this.current();
+    const s=this.source;
 
-      if(/\s/.test(c)){
-        this.advance();
-        while(!this.end()&&/\s/.test(this.current()))this.advance();
-        this.add("WHITESPACE"," ",start);
+    while(this.i<s.length){
+      const c=s[this.i];
+
+      if(c==="\n"){this.line++;this.i++;continue}
+      if(/\s/.test(c)){this.i++;continue}
+
+      if(s.startsWith("**",this.i)){
+        this.i+=2;
+        const end=s.indexOf("**",this.i);
+        if(end===-1) throw new CubaseError("Unclosed comment",this.line);
+        const part=s.slice(this.i,end);
+        this.line+=(part.match(/\n/g)||[]).length;
+        this.i=end+2;
         continue;
       }
 
-      if(this.source.startsWith(START,this.i)){
-        for(let j=0;j<START.length;j++)this.advance();
-        this.add("START_DELIMITER",START,start);
-        continue;
-      }
-
-      if(this.source.startsWith(END,this.i)){
-        for(let j=0;j<END.length;j++)this.advance();
-        this.add("END_DELIMITER",END,start);
-        continue;
-      }
-
-      if(c==="*"&&this.peek()==="*"){
-        this.advance();this.advance();
-        let closed=false;
-        while(!this.end()){
-          if(this.current()==="*"&&this.peek()==="*"){
-            this.advance();this.advance();
-            closed=true;break;
-          }
-          this.advance();
+      if(c==='"' || c==="'"){
+        const quote=c,start=this.i++;
+        let value="";
+        while(this.i<s.length && s[this.i]!==quote){
+          if(s[this.i]==="\n") this.line++;
+          if(s[this.i]==="\\"){
+            this.i++;
+            const next=s[this.i++];
+            value+=next==="n"?"\n":next;
+          }else value+=s[this.i++];
         }
-        this.add("COMMENT","COMMENT",start);
-        if(!closed)this.error("주석이 닫히지 않았습니다.",start);
+        if(s[this.i]!==quote) throw new CubaseError("Unclosed string",this.line);
+        this.i++;
+        this.tokens.push({type:"string",value,start,end:this.i,line:this.line});
         continue;
       }
 
-      if(c==='"'||c==="'"){
-        const quote=this.advance();
-        let value="",closed=false;
-        while(!this.end()){
-          const x=this.current();
-          if(x===quote){this.advance();closed=true;break}
-          if(x==="\n")break;
-          if(x==="\\"){
-            this.advance();
-            if(this.end())break;
-            const e=this.advance();
-            const map={n:"\n",t:"\t",r:"\r"};
-            value+=map[e]??e;
-          }else value+=this.advance();
-        }
-        this.add("STRING",value,start,{quote,closed});
-        if(!closed)this.error("문자열이 닫히지 않았습니다.",start);
+      const two=s.slice(this.i,this.i+2);
+      if(["==","!=","<=",">=","**"].includes(two)){
+        this.tokens.push({type:"symbol",value:two,start:this.i,end:this.i+2,line:this.line});
+        this.i+=2;continue;
+      }
+
+      if(/[0-9.]/.test(c)){
+        const start=this.i;
+        const m=s.slice(this.i).match(/^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/i);
+        if(!m) throw new CubaseError("Invalid number",this.line);
+        this.i+=m[0].length;
+        this.tokens.push({type:"number",value:Number(m[0]),start,end:this.i,line:this.line});
         continue;
       }
 
-      if(/[0-9]/.test(c)){
-        let raw="";
-        while(!this.end()&&/[0-9.]/.test(this.current()))raw+=this.advance();
-        if(!/^\d+(\.\d+)?$/.test(raw)){
-          this.error("잘못된 숫자 형식: "+raw,start);
-        }else this.add("NUMBER",Number(raw),start,{raw});
+      if(/[A-Za-z_]/.test(c)){
+        const start=this.i;
+        const m=s.slice(this.i).match(/^[A-Za-z_]\w*/)[0];
+        this.i+=m.length;
+        this.tokens.push({
+          type:KEYWORDS.has(m)?"keyword":
+               FUNCTIONS.has(m)?"function":"identifier",
+          value:m,start,end:this.i,line:this.line
+        });
         continue;
       }
 
-      if(/[\p{L}_]/u.test(c)){
-        let word="";
-        while(!this.end()&&/[\p{L}\p{N}_]/u.test(this.current())){
-          word+=this.advance();
-        }
-        const type=KEYWORDS.has(word)?"KEYWORD":
-          FUNCTIONS.has(word)?"FUNCTION":"IDENTIFIER";
-        this.add(type,word,start);
-        continue;
+      if("(){}[],.+-*/^<>=".includes(c)){
+        this.tokens.push({type:"symbol",value:c,start:this.i,end:this.i+1,line:this.line});
+        this.i++;continue;
       }
 
-      const two=c+this.peek();
-      if(["==","<=",">="].includes(two)){
-        this.advance();this.advance();
-        this.add("OPERATOR",two,start);
-        continue;
-      }
-
-      if("+-*/^=<>".includes(c)){
-        this.advance();
-        this.add("OPERATOR",c,start);
-        continue;
-      }
-
-      if("{}(),".includes(c)){
-        this.advance();
-        this.add("SYMBOL",c,start);
-        continue;
-      }
-
-      this.error("알 수 없는 문자: "+c,start);
-      this.advance();
+      throw new CubaseError("Unexpected character: "+c,this.line);
     }
 
-    const starts=this.tokens.filter(t=>t.type==="START_DELIMITER");
-    const ends=this.tokens.filter(t=>t.type==="END_DELIMITER");
-
-    if(starts.length!==1)this.error("시작 표시가 정확히 한 번 있어야 합니다.",{line:1,column:1,offset:0});
-    if(ends.length!==1)this.error("종료 표시가 정확히 한 번 있어야 합니다.",{line:1,column:1,offset:0});
-
-    if(starts.length===1&&ends.length===1&&starts[0].offset>=ends[0].offset){
-      this.error("시작 표시가 종료 표시보다 먼저 나와야 합니다.",{line:1,column:1,offset:0});
-    }
-
-    return {tokens:this.tokens,errors:this.errors};
+    this.tokens.push({type:"eof",value:"",start:s.length,end:s.length,line:this.line});
+    return this.tokens;
   }
-
-  static tokenize(source){return new CubaseLexer(source).tokenize()}
-}
-
-/* =====================================================
-   SAFE MATHEMATICAL EXPRESSION PARSER
-===================================================== */
-
-class MathExpression {
-  constructor(source){
-    this.source=source.trim();
-    this.tokens=[];
-    this.i=0;
-    this.lex();
-  }
-
-  lex(){
-    const re=/\s*([0-9]+(?:\.[0-9]+)?|[A-Za-z_][A-Za-z0-9_]*|==|<=|>=|[+\-*/^()=<>])/gy;
-    let pos=0;
-
-    while(pos<this.source.length){
-      re.lastIndex=pos;
-      const m=re.exec(this.source);
-      if(!m)throw new Error("수식에 사용할 수 없는 문자가 있습니다: "+this.source[pos]);
-      this.tokens.push(m[1]);
-      pos=re.lastIndex;
-    }
-  }
-
-  current(){return this.tokens[this.i]??null}
-  take(){return this.tokens[this.i++]}
-
-  parse(){
-    const node=this.expression(0);
-    if(this.current()!==null)throw new Error("수식 뒤에 불필요한 내용이 있습니다.");
-    return node;
-  }
-
-  expression(min){
-    let left=this.primary();
-    const prec={"=":0,"==":0,"<":0,">":0,"<=":0,">=":0,"+":1,"-":1,"*":2,"/":2,"^":3};
-
-    while(this.current()!==null&&(prec[this.current()]??-1)>=min){
-      const op=this.take();
-      const p=prec[op];
-      const right=this.expression(p+(op==="^"?0:1));
-      left={type:"binary",op,left,right};
-    }
-
-    return left;
-  }
-
-  primary(){
-    const t=this.take();
-    if(t===null)throw new Error("수식이 끝났습니다.");
-
-    if(t==="+"||t==="-"){
-      return {type:"unary",op:t,value:this.primary()};
-    }
-
-    if(t==="("){
-      const value=this.expression(0);
-      if(this.take()!==")")throw new Error("닫는 괄호가 필요합니다.");
-      return value;
-    }
-
-    if(/^\d/.test(t))return {type:"number",value:Number(t)};
-
-    if(/^[A-Za-z_]/.test(t))return {type:"variable",name:t};
-
-    throw new Error("수식 토큰이 올바르지 않습니다: "+t);
-  }
-}
-
-function evaluateMath(node,vars){
-  if(node.type==="number")return node.value;
-  if(node.type==="variable"){
-    if(!(node.name in vars))throw new Error("정의되지 않은 수식 변수: "+node.name);
-    return vars[node.name];
-  }
-
-  if(node.type==="unary"){
-    const v=evaluateMath(node.value,vars);
-    return node.op==="-"?-v:v;
-  }
-
-  const a=evaluateMath(node.left,vars);
-  const b=evaluateMath(node.right,vars);
-  let r;
-
-  switch(node.op){
-    case "+":r=a+b;break;
-    case "-":r=a-b;break;
-    case "*":r=a*b;break;
-    case "/":r=b===0?NaN:a/b;break;
-    case "^":r=a**b;break;
-    case "=":
-    case "==":r=a-b;break;
-    case "<":r=a<b?1:0;break;
-    case ">":r=a>b?1:0;break;
-    case "<=":r=a<=b?1:0;break;
-    case ">=":r=a>=b?1:0;break;
-    default:throw new Error("알 수 없는 연산자");
-  }
-
-  return r;
-}
-
-function compileEquation(source){
-  const parts=source.split("=");
-  if(parts.length!==2)throw new Error("수식에는 등호가 정확히 하나 필요합니다.");
-  const left=new MathExpression(parts[0]).parse();
-  const right=new MathExpression(parts[1]).parse();
-
-  return vars=>{
-    const a=evaluateMath(left,vars);
-    const b=evaluateMath(right,vars);
-    return a-b;
-  };
 }
 
 /* =====================================================
    PARSER
 ===================================================== */
 
-class CubaseParser {
-  constructor(tokens,source){
-    this.tokens=tokens.filter(t=>t.type!=="WHITESPACE"&&t.type!=="COMMENT");
+class Parser{
+  constructor(source){
     this.source=source;
-    this.i=0;
-    this.errors=[];
+    this.tokens=new Lexer(source).tokenize();
+    this.p=0;
   }
 
-  current(){return this.tokens[this.i]??null}
-  peek(n=1){return this.tokens[this.i+n]??null}
-  advance(){return this.tokens[this.i++]}
-  check(type,value){return !!this.current()&&this.current().type===type&&(value===undefined||this.current().value===value)}
-  match(type,value){if(this.check(type,value)){return this.advance()}return null}
-
-  expect(type,value,msg){
-    if(this.check(type,value))return this.advance();
-    this.error(msg||"필요한 토큰이 없습니다.",this.current());
-    return null;
-  }
-
-  error(message,t){
-    this.errors.push({message,line:t?.line??1,column:t?.column??1,offset:t?.offset??0});
+  peek(){return this.tokens[this.p]}
+  previous(){return this.tokens[this.p-1]}
+  check(v){return this.peek().value===v}
+  match(v){if(this.check(v)){this.p++;return true}return false}
+  consume(v,msg){
+    if(this.check(v)) return this.tokens[this.p++];
+    throw new CubaseError(msg||"Expected "+v,this.peek().line);
   }
 
   parse(){
-    this.expect("START_DELIMITER",START,"시작 표시가 필요합니다.");
-    const body=[];
+    const first=this.source.indexOf(START);
+    const last=this.source.indexOf(END);
 
-    while(this.current()&&!this.check("END_DELIMITER")){
-      const before=this.i;
-      const node=this.statement();
-      if(node)body.push(node);
-      if(before===this.i)this.advance();
-    }
+    if(first===-1 || last===-1 || first>=last)
+      throw new CubaseError("Program wrapper is missing or incorrect.");
 
-    this.expect("END_DELIMITER",END,"종료 표시가 필요합니다.");
+    if(this.source.indexOf(START,first+1)!==-1)
+      throw new CubaseError("Only one start marker is allowed.");
 
-    if(this.current())this.error("종료 표시 뒤에는 코드가 올 수 없습니다.",this.current());
+    if(this.source.indexOf(END,last+1)!==-1)
+      throw new CubaseError("Only one end marker is allowed.");
 
-    return {ast:{type:"Program",body},errors:this.errors};
+    const body=this.source.slice(first+START.length,last);
+    this.source=body;
+    this.tokens=new Lexer(body).tokenize();
+    this.p=0;
+
+    return this.statements();
   }
 
-  statement(){
-    if(this.check("KEYWORD","create"))return this.create();
-    if(this.check("KEYWORD","change"))return this.change();
-    if(this.check("KEYWORD","repeat"))return this.repeat();
-    if(this.check("KEYWORD","excel"))return this.excel();
-    if(this.check("KEYWORD","break")){const t=this.advance();return {type:"Break",token:t}}
-    if(this.check("KEYWORD","if"))return this.ifStatement();
-    if(this.check("FUNCTION")||this.check("IDENTIFIER"))return this.call();
-    this.error("올바르지 않은 명령문입니다.",this.current());
-    return null;
+  statements(until=""){
+    const out=[];
+    while(this.peek().type!=="eof" && !this.check(until)){
+      out.push(this.statement());
+    }
+    if(until) this.consume(until);
+    return out;
+  }
+
+  expressionTextUntil(stopValues){
+    const start=this.peek().start;
+    let depth=0;
+    let end=start;
+
+    while(this.peek().type!=="eof"){
+      const v=this.peek().value;
+      if(depth===0 && stopValues.includes(v)) break;
+
+      if(v==="(" || v==="{") depth++;
+      if(v===")" || v==="}") depth--;
+
+      end=this.peek().end;
+      this.p++;
+    }
+    return this.source.slice(start,end).trim();
+  }
+
+  rawBlock(){
+    const open=this.consume("{","Expected {");
+    const start=open.end;
+    let depth=1;
+    let close=null;
+
+    while(this.peek().type!=="eof"){
+      const t=this.peek();
+      if(t.value==="{") depth++;
+      if(t.value==="}"){
+        depth--;
+        if(depth===0){close=t;break}
+      }
+      this.p++;
+    }
+
+    if(!close) throw new CubaseError("Unclosed block",open.line);
+    const raw=this.source.slice(start,close.start);
+    this.p++;
+    return raw.trim();
   }
 
   block(){
-    this.expect("SYMBOL","{","블록을 여는 '{'가 필요합니다.");
-    const body=[];
-    while(this.current()&&!this.check("SYMBOL","}")&&!this.check("END_DELIMITER")){
-      const before=this.i;
-      const n=this.statement();
-      if(n)body.push(n);
-      if(before===this.i)this.advance();
-    }
-    this.expect("SYMBOL","}","블록을 닫는 '}'가 필요합니다.");
-    return body;
+    this.consume("{","Expected {");
+    return this.statements("}");
   }
 
-  create(){
-    const token=this.advance();
-    const name=this.expect("STRING",undefined,"객체 이름 문자열이 필요합니다.");
-    const body=this.block();
-    return {type:"Create",name:name?.value,body,token};
-  }
-
-  change(){
-    const token=this.advance();
-    const name=this.expect("STRING",undefined,"객체 이름이 필요합니다.");
-    const time=this.call();
-    const body=this.block();
-    return {type:"Change",name:name?.value,time,body,token};
-  }
-
-  repeat(){
-    const token=this.advance();
-    this.expect("SYMBOL","(","repeat 뒤에 '('가 필요합니다.");
-    const count=this.expression();
-    this.expect("SYMBOL",")","repeat 뒤에 ')'가 필요합니다.");
-    return {type:"Repeat",count,body:this.block(),token};
-  }
-
-  excel(){
-    const token=this.advance();
-    return {type:"Excel",body:this.block(),token};
-  }
-
-  ifStatement(){
-    const token=this.advance();
-    this.expect("SYMBOL","(","if 뒤에 '('가 필요합니다.");
-    const condition=this.expression();
-    this.expect("SYMBOL",")","if 뒤에 ')'가 필요합니다.");
-    const yes=this.block();
-    let no=null;
-    if(this.match("KEYWORD","else"))no=this.block();
-    return {type:"If",condition,yes,no,token};
-  }
-
-  expression(){
-    const t=this.advance();
-    if(!t)return {type:"number",value:0};
-
-    if(t.type==="NUMBER")return {type:"number",value:t.value};
-    if(t.type==="STRING")return {type:"string",value:t.value};
-    if(t.type==="IDENTIFIER")return {type:"variable",name:t.value};
-
-    if(t.type==="OPERATOR"&&(t.value==="-"||t.value==="+")){
-      const v=this.expression();
-      return {type:"unary",op:t.value,value:v};
-    }
-
-    if(t.type==="SYMBOL"&&t.value==="("){
-      const v=this.expression();
-      this.expect("SYMBOL",")","괄호가 닫히지 않았습니다.");
-      return v;
-    }
-
-    this.error("잘못된 인수입니다.",t);
-    return {type:"number",value:0};
-  }
-
-  call(){
-    const token=this.advance();
-    const name=token.value;
-
-    if(["shapefunction","pathfunction","patternfunction"].includes(name)){
-      this.expect("SYMBOL","(",name+" 뒤에 '('가 필요합니다.");
-      this.expect("SYMBOL",")",name+"은 인수를 받지 않습니다.");
-      this.expect("SYMBOL","{",name+" 뒤에 '{'가 필요합니다.");
-
-      const open=this.previousOffset();
-      let depth=1;
-      let close=null;
-
-      while(this.current()&&depth>0){
-        const t=this.advance();
-        if(t.type==="SYMBOL"&&t.value==="{")depth++;
-        if(t.type==="SYMBOL"&&t.value==="}"){
-          depth--;
-          if(depth===0)close=t.offset;
-        }
-      }
-
-      if(depth!==0){
-        this.error(name+"의 닫는 중괄호가 없습니다.",token);
-        return null;
-      }
-
-      const formula=this.source.slice(open,close).trim();
-
-      if(!formula)this.error(name+" 안에 수식이 없습니다.",token);
-
-      let color=null;
-
-      if(name==="patternfunction"){
-        const comma=this.current();
-
-        if(!comma||comma.type!=="SYMBOL"||comma.value!==","){
-          this.error("patternfunction 뒤에는 쉼표와 색상이 필요합니다.",this.current()||token);
-        }else{
-          this.advance();
-          const colorToken=this.current();
-          const gap=colorToken?this.source.slice(comma.endOffset,colorToken.offset):"";
-
-          if(!/^\s+$/.test(gap)){
-            this.error("쉼표 뒤에는 반드시 공백이 필요합니다.",comma);
-          }
-
-          const c=this.expect("STRING",undefined,'쉼표 뒤에 "#RRGGBB" 색상이 필요합니다.');
-
-          if(c){
-            color=c.value;
-            if(!/^#[0-9A-Fa-f]{6}$/.test(color)){
-              this.error('패턴 색상은 "#RRGGBB" 형식이어야 합니다.',c);
-            }
-          }
-        }
-      }
-
-      return {type:name,formula,color,token};
-    }
-
-    this.expect("SYMBOL","(",name+" 뒤에 '('가 필요합니다.");
+  arguments(){
+    this.consume("(","Expected (");
     const args=[];
+    if(!this.check(")")){
+      do{
+        args.push(this.expressionTextUntil([",",")"]));
+      }while(this.match(","));
+    }
+    this.consume(")","Expected )");
+    return args;
+  }
 
-    while(this.current()&&!this.check("SYMBOL",")")){
-      args.push(this.expression());
-      if(!this.match("SYMBOL",","))break;
+  statement(){
+    const token=this.peek();
+
+    if(this.match("create")){
+      const name=this.consumeString();
+      return {type:"create",name,body:this.block(),line:token.line};
     }
 
-    this.expect("SYMBOL",")",name+" 뒤에 ')'가 필요합니다.");
+    if(this.match("change")){
+      const name=this.consumeString();
+      let duration=0;
+      if(this.match("time")){
+        const a=this.arguments();
+        duration=Number(a[0]||0);
+      }
+      return {type:"change",name,duration,body:this.block(),line:token.line};
+    }
 
-    return {type:"Call",name,args,token};
+    if(this.match("if")){
+      this.consume("(","Expected ( after if");
+      const condition=this.expressionTextUntil([")"]);
+      this.consume(")");
+      const yes=this.block();
+      let no=[];
+      if(this.match("else")) no=this.block();
+      return {type:"if",condition,yes,no,line:token.line};
+    }
+
+    if(this.match("def")){
+      const name=this.consumeIdentifier();
+      this.consume("(");
+      const params=[];
+      if(!this.check(")")){
+        do{params.push(this.consumeIdentifier())}while(this.match(","));
+      }
+      this.consume(")");
+      return {type:"def",name,params,body:this.block(),line:token.line};
+    }
+
+    if(this.match("return")){
+      const value=this.expressionTextUntil(["}"]);
+      return {type:"return",value,line:token.line};
+    }
+
+    if(this.match("repeat")){
+      const args=this.arguments();
+      return {type:"repeat",count:args[0],body:this.block(),line:token.line};
+    }
+
+    if(this.match("excel")){
+      return {type:"excel",body:this.block(),line:token.line};
+    }
+
+    if(this.match("break")){
+      return {type:"break",line:token.line};
+    }
+
+    if(this.peek().type==="function" || this.peek().type==="identifier"){
+      const name=this.peek().value;
+      this.p++;
+
+      if(this.match("(")){
+        const args=[];
+        if(!this.check(")")){
+          do{
+            args.push(this.expressionTextUntil([",",")"]));
+          }while(this.match(","));
+        }
+        this.consume(")");
+
+        if(["shapefunction","pathfunction","patternfunction"].includes(name)){
+          this.consume("{","Expected { after "+name);
+          const rawStart=this.previous().end;
+          let depth=1,close=null;
+          while(this.peek().type!=="eof"){
+            if(this.peek().value==="{") depth++;
+            if(this.peek().value==="}"){
+              depth--;
+              if(depth===0){close=this.peek();break}
+            }
+            this.p++;
+          }
+          if(!close) throw new CubaseError("Unclosed "+name+" block",token.line);
+          const formula=this.source.slice(rawStart,close.start).trim();
+          this.p++;
+
+          let color=null;
+          if(name==="patternfunction"){
+            this.consume(",","Expected comma after patternfunction block");
+            const comma=this.previous();
+            const colorToken=this.peek();
+            if(colorToken.start===comma.end)
+              throw new CubaseError("A space is required after the comma.",token.line);
+            color=this.consumeString();
+          }
+          return {type:"call",name,args,formula,color,line:token.line};
+        }
+
+        return {type:"call",name,args,line:token.line};
+      }
+
+      throw new CubaseError("Expected function call after "+name,token.line);
+    }
+
+    throw new CubaseError("Unexpected statement: "+token.value,token.line);
   }
 
-  previousOffset(){
-    return this.current()?.offset??0;
+  consumeString(){
+    const t=this.peek();
+    if(t.type!=="string") throw new CubaseError("Expected a quoted string",t.line);
+    this.p++;return t.value;
   }
 
-  static parse(source){
-    const lex=CubaseLexer.tokenize(source);
-    const parser=new CubaseParser(lex.tokens,source);
-    const parsed=parser.parse();
-    return {ast:parsed.ast,errors:[...lex.errors,...parsed.errors]};
+  consumeIdentifier(){
+    const t=this.peek();
+    if(t.type!=="identifier") throw new CubaseError("Expected identifier",t.line);
+    this.p++;return t.value;
   }
 }
 
 /* =====================================================
-   INTERPRETER
+   FORMULA HELPERS
 ===================================================== */
 
-class CubaseInterpreter {
-  constructor(){
-    this.objects=new Map();
-    this.current=null;
-  }
-
-  value(n){
-    if(!n)return null;
-    if(n.type==="number"||n.type==="string")return n.value;
-    if(n.type==="variable"){
-      if(["X","Y","Z"].includes(n.name))return n.name;
-      throw new Error("정의되지 않은 변수: "+n.name);
-    }
-    if(n.type==="unary"){
-      const v=this.value(n.value);
-      return n.op==="-"?-v:+v;
-    }
-    return null;
-  }
-
-  async run(ast){
-    this.objects.clear();
-    for(const node of ast.body)await this.execute(node);
-    return [...this.objects.values()];
-  }
-
-  async execute(node){
-    if(node.type==="Create"){
-      if(!node.name)throw new Error("객체 이름이 필요합니다.");
-      if(this.objects.has(node.name))throw new Error("이미 존재하는 객체입니다: "+node.name);
-
-      const obj={
-        name:node.name,
-        position:[0,0,0],
-        size:[1,1,1],
-        rotation:{axis:"Z",angle:0},
-        color:"#FFFFFF",
-        opacity:1,
-        visible:true,
-        geometry:null,
-        shadow:null,
-        functions:{}
-      };
-
-      this.objects.set(node.name,obj);
-      const old=this.current;
-      this.current=obj;
-
-      try{
-        for(const n of node.body)await this.execute(n);
-      }finally{
-        this.current=old;
-      }
-      return;
-    }
-
-    if(node.type==="Change"){
-      const obj=this.objects.get(node.name);
-      if(!obj)throw new Error("존재하지 않는 객체: "+node.name);
-      const old=this.current;
-      this.current=obj;
-      try{
-        for(const n of node.body)await this.execute(n);
-      }finally{
-        this.current=old;
-      }
-      return;
-    }
-
-    if(node.type==="Repeat"){
-      const count=this.value(node.count);
-      if(!Number.isInteger(count)||count<0||count>1000)throw new Error("repeat 횟수는 0~1000의 정수여야 합니다.");
-      for(let i=0;i<count;i++){
-        for(const n of node.body)await this.execute(n);
-      }
-      return;
-    }
-
-    if(node.type==="Excel"){
-      throw new Error("excel은 무한 반복이므로 현재 미리보기 실행에서는 제한됩니다.");
-    }
-
-    if(node.type==="Break")throw new Error("break의 반복문 처리가 필요합니다.");
-
-    if(node.type==="If"){
-      throw new Error("현재 if 조건식은 이 실행기에서 아직 지원하지 않습니다.");
-    }
-
-    if(["shapefunction","pathfunction","patternfunction"].includes(node.type)){
-      if(!this.current)throw new Error(node.type+"은 객체 안에서 사용해야 합니다.");
-      this.current.functions[node.type]={
-        formula:node.formula,
-        color:node.color
-      };
-      return;
-    }
-
-    if(node.type==="Call"){
-      if(!this.current&&["position","move","size","rotation","Volume","color","opacity","integral3D","FormNumber","shadow"].includes(node.name)){
-        throw new Error(node.name+"은 객체 안에서 사용해야 합니다.");
-      }
-
-      const a=node.args.map(v=>this.value(v));
-      const o=this.current;
-
-      switch(node.name){
-        case "position":
-          if(a.length!==3)throw new Error("position은 인수 3개가 필요합니다.");
-          o.position=a.map(Number);
-          break;
-
-        case "move":
-          if(a.length!==3)throw new Error("move는 인수 3개가 필요합니다.");
-          o.position=o.position.map((v,i)=>v+Number(a[i]));
-          break;
-
-        case "size":
-          if(a.length!==3)throw new Error("size는 인수 3개가 필요합니다.");
-          o.size=a.map(Number);
-          break;
-
-        case "rotation":
-          if(a.length!==2||!["X","Y","Z"].includes(a[0]))throw new Error("rotation(axis, angle) 형식이 필요합니다.");
-          o.rotation={axis:a[0],angle:Number(a[1])};
-          break;
-
-        case "Volume":
-          o.volume=Number(a[0]);
-          break;
-
-        case "color":
-          if(!/^#[0-9A-Fa-f]{6}$/.test(a[0]))throw new Error("올바른 HEX 색상이 아닙니다.");
-          o.color=a[0];
-          break;
-
-        case "opacity":
-          o.opacity=Number(a[0]);
-          if(o.opacity<0||o.opacity>1)throw new Error("opacity는 0~1이어야 합니다.");
-          break;
-
-        case "integral3D":
-          if(!Number.isInteger(a[0])||a[0]<1||a[0]>12)throw new Error("integral3D는 1~12만 가능합니다.");
-          o.geometry={type:"integral3D",number:a[0]};
-          break;
-
-        case "FormNumber":
-          o.geometry={type:"FormNumber",number:a[0]};
-          break;
-
-        case "shadow":
-          if(a[0]<0||a[0]>10||Math.round(a[0]*10)!==a[0]*10)throw new Error("shadow 강도는 0~10, 소수 첫째 자리까지입니다.");
-          o.shadow={strength:a[0],angle:a[1]};
-          break;
-
-        case "hide":
-          this.objects.get(a[0]).visible=false;
-          break;
-
-        case "show":
-          this.objects.get(a[0]).visible=true;
-          break;
-
-        case "delete":
-          this.objects.delete(a[0]);
-          break;
-
-        case "plane":
-          break;
-
-        case "timestop":
-          await new Promise(resolve=>setTimeout(resolve,Math.min(Number(a[0])*1000,1000)));
-          break;
-
-        case "time":
-          return Number(a[0]);
-
-        default:
-          throw new Error("지원하지 않는 함수: "+node.name);
-      }
+function splitEquation(source){
+  let depth=0;
+  for(let i=0;i<source.length;i++){
+    const c=source[i];
+    if(c==="(") depth++;
+    if(c===")") depth--;
+    if(c==="=" && depth===0 && source[i-1]!=="=" && source[i+1]!=="="){
+      return [source.slice(0,i).trim(),source.slice(i+1).trim()];
     }
   }
+  throw new Error("Equation must contain =");
+}
+
+function compileEquation(source,variables){
+  const [left,right]=splitEquation(source);
+  return vars=>evaluateMath(left,{...variables,...vars})-
+               evaluateMath(right,{...variables,...vars});
 }
 
 /* =====================================================
    THREE.JS SCENE
 ===================================================== */
 
+const canvasHost=document.getElementById("previewCanvas");
 const scene=new THREE.Scene();
-scene.background=new THREE.Color("#111a2a");
+scene.background=new THREE.Color("#111722");
 
-const camera=new THREE.PerspectiveCamera(45,1,0.1,1000);
-camera.position.set(7,6,9);
+const camera=new THREE.PerspectiveCamera(45,1,.1,1000);
+camera.position.set(8,7,10);
 camera.lookAt(0,0,0);
 
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-previewCanvas.insertBefore(renderer.domElement,previewStatus);
+canvasHost.appendChild(renderer.domElement);
 
-scene.add(new THREE.AmbientLight(0xffffff,.65));
-
-const light=new THREE.DirectionalLight(0xffffff,1.5);
-light.position.set(5,8,6);
+scene.add(new THREE.AmbientLight(0xffffff,.7));
+const light=new THREE.DirectionalLight(0xffffff,1.2);
+light.position.set(6,10,8);
 light.castShadow=true;
 scene.add(light);
 
-const grid=new THREE.GridHelper(20,20,0x526987,0x293b54);
+const grid=new THREE.GridHelper(20,20,0x56657a,0x303b4d);
 scene.add(grid);
-scene.add(new THREE.AxesHelper(3));
 
-const rendered=[];
+const axes=new THREE.AxesHelper(3);
+scene.add(axes);
+
+const objectGroups=new Map();
+const objects=new Map();
 
 function resizeRenderer(){
-  const w=Math.max(1,previewCanvas.clientWidth);
-  const h=Math.max(1,previewCanvas.clientHeight);
+  const w=canvasHost.clientWidth||300;
+  const h=canvasHost.clientHeight||200;
+  renderer.setSize(w,h,false);
   camera.aspect=w/h;
   camera.updateProjectionMatrix();
-  renderer.setSize(w,h,false);
 }
-
-new ResizeObserver(resizeRenderer).observe(previewCanvas);
+new ResizeObserver(resizeRenderer).observe(canvasHost);
 resizeRenderer();
 
-function geometryFor(data){
-  const n=data.geometry?.number;
-
-  if(data.geometry?.type==="integral3D"){
-    switch(n){
-      case 1:return new THREE.BoxGeometry(1,1,1);
-      case 2:return new THREE.ConeGeometry(.7,1,3);
-      case 3:return new THREE.ConeGeometry(.7,1,4);
-      case 4:return new THREE.ConeGeometry(.7,1,5);
-      case 5:return new THREE.ConeGeometry(.7,1,6);
-      case 6:return new THREE.CylinderGeometry(.5,.5,1,3);
-      case 7:return new THREE.CylinderGeometry(.5,.5,1,4);
-      case 8:return new THREE.CylinderGeometry(.5,.5,1,5);
-      case 9:return new THREE.CylinderGeometry(.5,.5,1,6);
-      case 10:return new THREE.SphereGeometry(.5,32,24);
-      case 11:return new THREE.ConeGeometry(.5,1,32);
-      case 12:return new THREE.CylinderGeometry(.5,.5,1,32);
-    }
-  }
-
-  return new THREE.BoxGeometry(1,1,1);
+function animate(){
+  requestAnimationFrame(animate);
+  renderer.render(scene,camera);
 }
+animate();
 
 /* =====================================================
-   IMPLICIT SURFACE - MARCHING TETRAHEDRA
+   GEOMETRY
 ===================================================== */
 
-function makeImplicitGeometry(formula,size){
-  const equation=compileEquation(formula);
-  const divisions=20;
-  const half=2.5;
-  const step=half*2/divisions;
-  const values=new Float32Array((divisions+1)**3);
+function makePrimitive(n){
+  switch(n){
+    case 1:return new THREE.BoxGeometry(1,1,1);
+    case 2:return new THREE.CylinderGeometry(0,1,1,3);
+    case 3:return new THREE.CylinderGeometry(0,1,1,4);
+    case 4:return new THREE.CylinderGeometry(0,1,1,5);
+    case 5:return new THREE.CylinderGeometry(0,1,1,6);
+    case 6:return new THREE.CylinderGeometry(1,1,1,3);
+    case 7:return new THREE.CylinderGeometry(1,1,1,4);
+    case 8:return new THREE.CylinderGeometry(1,1,1,5);
+    case 9:return new THREE.CylinderGeometry(1,1,1,6);
+    case 10:return new THREE.SphereGeometry(1,32,24);
+    case 11:return new THREE.ConeGeometry(1,1,32);
+    case 12:return new THREE.CylinderGeometry(1,1,1,32);
+    default:throw new Error("integral3D number must be between 1 and 12");
+  }
+}
 
-  const index=(x,y,z)=>x+(divisions+1)*(y+(divisions+1)*z);
+function createPatternTexture(formula,color){
+  const size=512;
+  const canvas=document.createElement("canvas");
+  canvas.width=size;canvas.height=size;
+  const ctx=canvas.getContext("2d");
 
-  for(let z=0;z<=divisions;z++){
-    for(let y=0;y<=divisions;y++){
-      for(let x=0;x<=divisions;x++){
-        const px=-half+x*step;
-        const py=-half+y*step;
-        const pz=-half+z*step;
-        let v;
-        try{v=equation({x:px,y:py,z:pz})}
-        catch{v=1e6}
-        values[index(x,y,z)]=Number.isFinite(v)?v:1e6;
+  ctx.fillStyle="#ffffff";
+  ctx.fillRect(0,0,size,size);
+  ctx.fillStyle=color;
+
+  let fn;
+  try{fn=compileEquation(formula,{})}
+  catch(e){throw new Error("Invalid pattern equation: "+e.message)}
+
+  const step=3;
+  for(let py=0;py<size;py+=step){
+    for(let px=0;px<size;px+=step){
+      const x=(px/size)*8-4;
+      const y=(py/size)*8-4;
+      let v;
+      try{v=fn({x,y})}catch{continue}
+      if(Math.abs(v)<.055){
+        ctx.fillRect(px,py,step,step);
       }
     }
   }
 
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.wrapS=THREE.RepeatWrapping;
+  texture.wrapT=THREE.RepeatWrapping;
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.needsUpdate=true;
+  return texture;
+}
+
+function createImplicitGeometry(formula){
+  const fn=compileEquation(formula,{});
   const positions=[];
+  const size=4;
+  const divisions=22;
+  const step=size*2/divisions;
+
   const tetra=[
     [0,5,1,6],[0,1,2,6],[0,2,3,6],
     [0,3,7,6],[0,7,4,6],[0,4,5,6]
   ];
 
-  const cube=[
+  const corners=[
     [0,0,0],[1,0,0],[1,1,0],[0,1,0],
     [0,0,1],[1,0,1],[1,1,1],[0,1,1]
   ];
+
+  function val(p){
+    return fn({x:p[0],y:p[1],z:p[2]});
+  }
 
   function interpolate(a,b,va,vb){
     const t=va/(va-vb);
@@ -925,50 +730,39 @@ function makeImplicitGeometry(formula,size){
     ];
   }
 
-  function triangle(points){
-    if(points.length===3)positions.push(...points[0],...points[1],...points[2]);
-    if(points.length===4){
-      positions.push(...points[0],...points[1],...points[2]);
-      positions.push(...points[0],...points[2],...points[3]);
-    }
+  function triangle(a,b,c){
+    positions.push(...a,...b,...c);
   }
 
-  for(let z=0;z<divisions;z++){
-    for(let y=0;y<divisions;y++){
-      for(let x=0;x<divisions;x++){
-        const p=cube.map(([dx,dy,dz])=>[
-          -half+(x+dx)*step,
-          -half+(y+dy)*step,
-          -half+(z+dz)*step
+  for(let ix=0;ix<divisions;ix++){
+    for(let iy=0;iy<divisions;iy++){
+      for(let iz=0;iz<divisions;iz++){
+        const cube=corners.map(([x,y,z])=>[
+          -size+(ix+x)*step,
+          -size+(iy+y)*step,
+          -size+(iz+z)*step
         ]);
-
-        const v=cube.map(([dx,dy,dz])=>values[index(x+dx,y+dy,z+dz)]);
+        const values=cube.map(val);
 
         for(const tet of tetra){
-          const inside=tet.filter(i=>v[i]<0);
-          const outside=tet.filter(i=>v[i]>=0);
-          if(inside.length===0||inside.length===4)continue;
+          const inside=[],outside=[];
+          for(const id of tet){
+            (values[id]<=0?inside:outside).push(id);
+          }
+          if(inside.length===0||inside.length===4) continue;
 
-          const points=[];
-
-          if(inside.length===1){
-            const a=inside[0];
-            for(const b of outside)points.push(interpolate(p[a],p[b],v[a],v[b]));
-          }else if(inside.length===3){
-            const a=outside[0];
-            for(const b of inside)points.push(interpolate(p[a],p[b],v[a],v[b]));
-          }else{
-            const a=inside[0],b=inside[1],c=outside[0],d=outside[1];
-            const p1=interpolate(p[a],p[c],v[a],v[c]);
-            const p2=interpolate(p[a],p[d],v[a],v[d]);
-            const p3=interpolate(p[b],p[c],v[b],v[c]);
-            const p4=interpolate(p[b],p[d],v[b],v[d]);
-            triangle([p1,p2,p4]);
-            triangle([p1,p4,p3]);
-            continue;
+          const pts=[];
+          for(const a of inside){
+            for(const b of outside){
+              pts.push(interpolate(cube[a],cube[b],values[a],values[b]));
+            }
           }
 
-          triangle(points);
+          if(pts.length===3) triangle(pts[0],pts[1],pts[2]);
+          if(pts.length===4){
+            triangle(pts[0],pts[1],pts[2]);
+            triangle(pts[0],pts[2],pts[3]);
+          }
         }
       }
     }
@@ -977,427 +771,536 @@ function makeImplicitGeometry(formula,size){
   const g=new THREE.BufferGeometry();
   g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
   g.computeVertexNormals();
-  g.scale(size[0],size[1],size[2]);
   return g;
 }
 
-/* =====================================================
-   PATH FUNCTION
-===================================================== */
+function createPathGeometry(formula){
+  const lines=formula.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(lines.length<1) throw new Error("pathfunction needs an equation");
 
-function makePath(formula,size){
-  const lines=formula.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-  const equations=lines.map(line=>{
-    const p=line.split("=");
-    if(p.length!==2)throw new Error("pathfunction은 y = 수식 형태로 작성해야 합니다.");
-    return {
-      variable:p[0].trim(),
-      fn:new MathExpression(p[1]).parse()
-    };
-  });
+  const equations=lines.map(splitEquation);
+  const yEq=equations.find(e=>e[0]==="y");
+  const zEq=equations.find(e=>e[0]==="z");
 
-  const yEq=equations.find(e=>e.variable==="y");
-  const zEq=equations.find(e=>e.variable==="z");
-
-  if(!yEq)throw new Error("pathfunction에는 y = 수식이 필요합니다.");
+  if(!yEq) throw new Error("pathfunction requires y = ...");
 
   const points=[];
-  for(let i=0;i<=200;i++){
-    const x=-2.5+i/40;
-    const y=evaluateMath(yEq.fn,{x});
-    const z=zEq?evaluateMath(zEq.fn,{x}):0;
-
-    if(Number.isFinite(y)&&Number.isFinite(z)){
-      points.push(new THREE.Vector3(
-        x*size[0],
-        y*size[1],
-        z*size[2]
-      ));
-    }
+  for(let x=-3;x<=3;x+=.025){
+    const vars={x};
+    const y=evaluateMath(yEq[1],vars);
+    const z=zEq?evaluateMath(zEq[1],vars):0;
+    points.push(new THREE.Vector3(x,y,z));
   }
 
-  if(points.length<2)throw new Error("경로를 만들 수 없습니다.");
-
-  const g=new THREE.BufferGeometry().setFromPoints(points);
-  return new THREE.Line(g,new THREE.LineBasicMaterial({color:"#FFD166"}));
+  return new THREE.BufferGeometry().setFromPoints(points);
 }
 
 /* =====================================================
-   PATTERN FUNCTION
-   2D implicit pattern repeated over object surface
+   OBJECT STATE AND RENDERING
 ===================================================== */
 
-function makePattern(data,geometry){
-  const pattern=data.functions.patternfunction;
-  if(!pattern)return null;
-
-  const equation=compileEquation(pattern.formula);
-  const color=pattern.color||"#FFFFFF";
-
-  const positions=[];
-  const step=.12;
-  const limit=2.5;
-
-  for(let x=-limit;x<=limit;x+=step){
-    for(let y=-limit;y<=limit;y+=step){
-      const value=equation({x,y});
-      if(!Number.isFinite(value)||Math.abs(value)>.035)continue;
-
-      const z=.012;
-      positions.push(x,y,z);
-    }
-  }
-
-  const g=new THREE.BufferGeometry();
-  g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
-
-  return new THREE.Points(
-    g,
-    new THREE.PointsMaterial({
-      color,
-      size:.045,
-      sizeAttenuation:true
-    })
-  );
+function defaultState(name){
+  return {
+    name,
+    position:[0,0,0],
+    size:[1,1,1],
+    rotation:[0,0,0],
+    color:"#4c91e8",
+    opacity:1,
+    volume:null,
+    hidden:false,
+    shadow:1,
+    geometryType:1,
+    shapeFormula:null,
+    pathFormula:null,
+    pattern:null
+  };
 }
 
-/* =====================================================
-   OBJECT RENDERING
-===================================================== */
-
-function disposeObject(obj){
-  obj.traverse(child=>{
-    child.geometry?.dispose();
-    if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());
-    else child.material?.dispose();
+function materialFor(state){
+  let map=null;
+  if(state.pattern){
+    map=createPatternTexture(state.pattern.formula,state.pattern.color);
+  }
+  return new THREE.MeshStandardMaterial({
+    color:state.color,
+    map,
+    transparent:state.opacity<1,
+    opacity:state.opacity,
+    roughness:.65,
+    metalness:.05,
+    side:THREE.DoubleSide
   });
 }
 
-function renderObjects(objects){
-  for(const old of rendered){
-    scene.remove(old);
-    disposeObject(old);
+function buildObject(state){
+  const group=new THREE.Group();
+
+  let geometry;
+  if(state.shapeFormula){
+    geometry=createImplicitGeometry(state.shapeFormula);
+  }else if(state.pathFormula){
+    geometry=createPathGeometry(state.pathFormula);
+  }else{
+    geometry=makePrimitive(state.geometryType);
   }
-  rendered.length=0;
 
-  for(const data of objects){
-    const group=new THREE.Group();
-    group.name=data.name;
+  const material=materialFor(state);
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.castShadow=true;
+  mesh.receiveShadow=true;
+  group.add(mesh);
 
-    const shape=data.functions.shapefunction;
-    const path=data.functions.pathfunction;
-    const pattern=data.functions.patternfunction;
+  group.position.set(...state.position);
+  group.scale.set(...state.size);
+  group.rotation.set(...state.rotation.map(v=>v*Math.PI/180));
+  group.visible=!state.hidden;
 
-    let geometry;
+  if(state.shadow===0) mesh.castShadow=false;
 
-    if(shape){
-      geometry=makeImplicitGeometry(shape.formula,data.size);
-    }else{
-      geometry=geometryFor(data);
-      geometry.scale(data.size[0],data.size[1],data.size[2]);
+  return group;
+}
+
+function renderObject(state){
+  const old=objectGroups.get(state.name);
+  if(old) scene.remove(old);
+
+  const group=buildObject(state);
+  scene.add(group);
+  objectGroups.set(state.name,group);
+}
+
+function renderAll(){
+  for(const g of objectGroups.values()) scene.remove(g);
+  objectGroups.clear();
+  for(const state of objects.values()) renderObject(state);
+}
+
+/* =====================================================
+   INTERPRETER
+===================================================== */
+
+class Interpreter{
+  constructor(ast,{live=false}={}){
+    this.ast=ast;
+    this.live=live;
+    this.functions=new Map();
+    this.variables={};
+    this.current=null;
+    this.loopDepth=0;
+    this.callDepth=0;
+    this.maxLoop=1000;
+    this.maxCallDepth=50;
+    this.changes=[];
+  }
+
+  async run(){
+    for(const node of this.ast){
+      if(node.type==="def") this.functions.set(node.name,node);
     }
 
-    const material=new THREE.MeshStandardMaterial({
-      color:data.color||"#FFFFFF",
-      transparent:data.opacity<1,
-      opacity:data.opacity,
-      roughness:.55,
-      metalness:.05,
-      side:THREE.DoubleSide
+    await this.execute(this.ast.filter(n=>n.type!=="def"));
+    return true;
+  }
+
+  evaluate(expr,local={}){
+    if(!expr) return 0;
+    return evaluateMath(expr,{...this.variables,...local});
+  }
+
+  async execute(nodes,local={}){
+    for(const node of nodes){
+      if(node.type==="break") throw {cubaseBreak:true};
+      if(node.type==="return"){
+        throw {cubaseReturn:true,value:this.evaluate(node.value,local)};
+      }
+
+      await this.statement(node,local);
+    }
+  }
+
+  async statement(node,local){
+    switch(node.type){
+      case "create":{
+        if(objects.has(node.name)) throw new Error("Object already exists: "+node.name);
+        const state=defaultState(node.name);
+        const previous=this.current;
+        this.current=state;
+        await this.execute(node.body,local);
+        this.current=previous;
+        objects.set(node.name,state);
+        renderObject(state);
+        break;
+      }
+
+      case "change":{
+        const state=objects.get(node.name);
+        if(!state) throw new Error("Object not found: "+node.name);
+
+        const before=structuredClone(state);
+        const previous=this.current;
+        this.current=state;
+        await this.execute(node.body,local);
+        this.current=previous;
+
+        if(node.duration>0&&!this.live){
+          const after=structuredClone(state);
+          Object.assign(state,before);
+          renderObject(state);
+          await this.animateChange(state,before,after,node.duration);
+        }else renderObject(state);
+        break;
+      }
+
+      case "if":{
+        const result=this.evaluate(node.condition,local);
+        await this.execute(result?node.yes:node.no,local);
+        break;
+      }
+
+      case "repeat":{
+        const count=Math.floor(this.evaluate(node.count,local));
+        if(count<0||count>this.maxLoop) throw new Error("repeat limit is 1000");
+        this.loopDepth++;
+        try{
+          for(let i=0;i<count;i++){
+            try{await this.execute(node.body,{...local,i})}
+            catch(e){if(e.cubaseBreak)break;throw e}
+          }
+        }finally{this.loopDepth--}
+        break;
+      }
+
+      case "excel":{
+        this.loopDepth++;
+        try{
+          for(let i=0;i<this.maxLoop;i++){
+            try{await this.execute(node.body,{...local,i})}
+            catch(e){if(e.cubaseBreak)break;throw e}
+          }
+        }finally{this.loopDepth--}
+        break;
+      }
+
+      case "call":
+        await this.call(node,local);
+        break;
+
+      default:
+        throw new Error("Unsupported statement: "+node.type);
+    }
+  }
+
+  async call(node,local){
+    const a=node.args.map(x=>this.evaluate(x,local));
+    const s=this.current;
+
+    if(node.name==="time") return a[0]||0;
+
+    if(node.name==="timestop"){
+      if(!this.live) await new Promise(resolve=>setTimeout(resolve,1000));
+      return;
+    }
+
+    if(!s && FUNCTIONS.has(node.name))
+      throw new Error(node.name+" must be used inside an object block");
+
+    switch(node.name){
+      case "position":s.position=a.slice(0,3);break;
+      case "move":
+        s.position=s.position.map((v,i)=>v+(a[i]||0));
+        break;
+      case "size":s.size=a.slice(0,3);break;
+
+      case "rotation":{
+        const axis=node.args[0]?.trim();
+        const angle=a[1]||0;
+        const index={X:0,Y:1,Z:2}[axis?.toUpperCase()];
+        if(index===undefined) throw new Error("rotation axis must be X, Y or Z");
+        s.rotation[index]=angle;
+        break;
+      }
+
+      case "Volume":s.volume=a[0];break;
+      case "color":s.color=node.args[0]?.replace(/^["']|["']$/g,"")||"#ffffff";break;
+      case "opacity":
+  if (a[0] < 0 || a[0] > 100)
+    throw new Error("opacity must be between 0 and 100");
+
+  s.opacity = a[0] / 100;
+  break;
+
+      case "hide":s.hidden=true;break;
+      case "show":s.hidden=false;break;
+
+      case "delete":{
+        objects.delete(s.name);
+        const g=objectGroups.get(s.name);
+        if(g) scene.remove(g);
+        objectGroups.delete(s.name);
+        break;
+      }
+
+      case "integral3D":{
+        const n=Math.floor(a[0]);
+        if(n<1||n>12) throw new Error("integral3D supports 1 to 12");
+        s.geometryType=n;
+        s.shapeFormula=null;
+        s.pathFormula=null;
+        break;
+      }
+
+      case "shapefunction":
+        s.shapeFormula=node.formula;
+        s.pathFormula=null;
+        break;
+
+      case "pathfunction":
+        s.pathFormula=node.formula;
+        s.shapeFormula=null;
+        break;
+
+      case "patternfunction":
+        s.pattern={formula:node.formula,color:node.color};
+        break;
+
+      case "shadow":{
+        const strength=Math.max(0,Math.min(10,a[0]??1));
+        s.shadow=strength;
+        break;
+      }
+
+      case "plane":
+        break;
+
+      default:
+        if(this.functions.has(node.name)){
+          await this.callUserFunction(node,local);
+        }else{
+          throw new Error("Unknown function: "+node.name);
+        }
+    }
+
+    if(s && objects.has(s.name)) renderObject(s);
+  }
+
+  async callUserFunction(node,local){
+    if(this.callDepth>=this.maxCallDepth)
+      throw new Error("Maximum function call depth exceeded");
+
+    const def=this.functions.get(node.name);
+    const args=node.args.map(x=>this.evaluate(x,local));
+    const scope={...local};
+
+    def.params.forEach((p,i)=>scope[p]=args[i]??0);
+    this.callDepth++;
+
+    try{
+      await this.execute(def.body,scope);
+    }catch(e){
+      if(e.cubaseReturn) return e.value;
+      throw e;
+    }finally{
+      this.callDepth--;
+    }
+  }
+
+  async animateChange(state,before,after,duration){
+    const start=performance.now();
+    const ms=duration*1000;
+
+    const fromPos=before.position.slice();
+    const toPos=after.position.slice();
+    const fromSize=before.size.slice();
+    const toSize=after.size.slice();
+    const fromRot=before.rotation.slice();
+    const toRot=after.rotation.slice();
+
+    return new Promise(resolve=>{
+      const frame=now=>{
+        const t=Math.min(1,(now-start)/ms);
+        const smooth=t*t*(3-2*t);
+
+        state.position=fromPos.map((v,i)=>v+(toPos[i]-v)*smooth);
+        state.size=fromSize.map((v,i)=>v+(toSize[i]-v)*smooth);
+        state.rotation=fromRot.map((v,i)=>v+(toRot[i]-v)*smooth);
+
+        renderObject(state);
+
+        if(t<1) requestAnimationFrame(frame);
+        else{
+          Object.assign(state,after);
+          renderObject(state);
+          resolve();
+        }
+      };
+      requestAnimationFrame(frame);
     });
-
-    const mesh=new THREE.Mesh(geometry,material);
-    mesh.castShadow=true;
-    mesh.receiveShadow=true;
-    mesh.visible=data.visible!==false;
-    group.add(mesh);
-
-    if(path){
-      const line=makePath(path.formula,data.size);
-      group.add(line);
-    }
-
-    if(pattern){
-      const patternObject=makePattern(data,geometry);
-      if(patternObject)group.add(patternObject);
-    }
-
-    group.position.set(...data.position);
-
-    const angle=THREE.MathUtils.degToRad(data.rotation.angle);
-    if(data.rotation.axis==="X")group.rotation.x=angle;
-    if(data.rotation.axis==="Y")group.rotation.y=angle;
-    if(data.rotation.axis==="Z")group.rotation.z=angle;
-
-    group.visible=data.visible!==false;
-    scene.add(group);
-    rendered.push(group);
   }
-
-  previewStatus.textContent=objects.length+" OBJECT"+(objects.length===1?"":"S");
 }
 
 /* =====================================================
-   ANIMATION LOOP
+   EDITOR
 ===================================================== */
 
-function animate(){
-  requestAnimationFrame(animate);
-  renderer.render(scene,camera);
-}
-animate();
+const code=document.getElementById("code");
+const lineNumbers=document.getElementById("lineNumbers");
+const errorPanel=document.getElementById("errorPanel");
+const status=document.getElementById("status");
+const preview=document.getElementById("preview");
 
-/* =====================================================
-   EDITOR HIGHLIGHT
-===================================================== */
+const starter=`<-STATE cubase->
 
-function escapeHTML(s){
-  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-}
-
-function updateHighlight(){
-  const source=codeInput.value;
-  const tokens=CubaseLexer.tokenize(source).tokens;
-  let html="",cursor=0;
-
-  for(const t of tokens){
-    if(t.offset>cursor)html+=escapeHTML(source.slice(cursor,t.offset));
-    const raw=source.slice(t.offset,t.endOffset);
-
-    let cls="syntax-normal";
-    if(t.type==="KEYWORD")cls="syntax-keyword";
-    if(t.type==="FUNCTION")cls="syntax-function";
-    if(t.type==="NUMBER")cls="syntax-number";
-    if(t.type==="STRING")cls="syntax-string";
-    if(t.type==="IDENTIFIER")cls="syntax-identifier";
-    if(t.type==="COMMENT")cls="syntax-comment";
-    if(t.type==="START_DELIMITER"||t.type==="END_DELIMITER")cls="syntax-delimiter";
-
-    html+='<span class="'+cls+'">'+escapeHTML(raw)+'</span>';
-    cursor=t.endOffset;
-  }
-
-  html+=escapeHTML(source.slice(cursor));
-  if(source.endsWith("\n"))html+="\n";
-
-  highlightCode.innerHTML=html;
-  syncScroll();
+create "cube" {
+  size(2, 2, 2)
+  position(0, 0, 0)
+  color("#FF5555")
+  Volume(8)
 }
 
-function updateLineNumbers(){
-  const count=Math.max(1,codeInput.value.split("\n").length);
+>-END cubase-<`;
+
+code.value=starter;
+
+function updateLines(){
+  const count=code.value.split("\n").length;
   lineNumbers.textContent=Array.from({length:count},(_,i)=>i+1).join("\n");
-  lineNumbers.scrollTop=codeInput.scrollTop;
+  lineNumbers.scrollTop=code.scrollTop;
 }
 
-function syncScroll(){
-  highlight.scrollTop=codeInput.scrollTop;
-  highlight.scrollLeft=codeInput.scrollLeft;
-  lineNumbers.scrollTop=codeInput.scrollTop;
-}
-
-codeInput.addEventListener("scroll",syncScroll);
-
-codeInput.addEventListener("keydown",e=>{
-  if(e.key==="Tab"){
-    e.preventDefault();
-    const a=codeInput.selectionStart;
-    const b=codeInput.selectionEnd;
-    codeInput.setRangeText("  ",a,b,"end");
-    updateHighlight();
-    updateLineNumbers();
-    scheduleLivePreview();
-  }
-});
-
-/* =====================================================
-   ERROR DISPLAY
-===================================================== */
-
-function showErrors(errors){
+function showError(error){
   errorPanel.style.display="block";
-  errorPanel.textContent=errors.map(e=>
-    "Line "+e.line+", Column "+e.column+": "+e.message
-  ).join("\n");
+  errorPanel.textContent=
+    "ERROR: "+(error.message||String(error))+
+    (error.line?"\nLINE: "+error.line:"");
+  status.textContent="Error";
 }
 
-function showRuntimeError(error){
-  errorPanel.style.display="block";
-  errorPanel.textContent=(error.line?"Line "+error.line+", Column "+error.column+"\n":"")+
-    (error.message||String(error));
-}
-
-function hideErrors(){
+function clearError(){
   errorPanel.style.display="none";
   errorPanel.textContent="";
 }
 
-/* =====================================================
-   LIVE PREVIEW + RUN
-===================================================== */
+let previewTimer=null;
+let lastValidCode="";
 
-let updateTimer=null;
-let runNumber=0;
-let lastGoodObjects=[];
-
-async function compileAndRender(isRun=false){
-  const myRun=++runNumber;
-  const source=codeInput.value;
-
+async function compileAndRender(live=false){
   try{
-    const parsed=CubaseParser.parse(source);
+    const parser=new Parser(code.value);
+    const ast=parser.parse();
 
-    if(parsed.errors.length){
-      showErrors(parsed.errors);
-      message.textContent="Syntax error";
-      previewStatus.textContent="ERROR";
-      return false;
-    }
+    const nextObjects=new Map();
+    for(const [k,v] of objects) nextObjects.set(k,structuredClone(v));
 
-    const interpreter=new CubaseInterpreter();
-    const objects=await interpreter.run(parsed.ast);
+    objects.clear();
+    objectGroups.forEach(g=>scene.remove(g));
+    objectGroups.clear();
 
-    if(myRun!==runNumber)return false;
+    const interpreter=new Interpreter(ast,{live});
+    await interpreter.run();
 
-    renderObjects(objects);
-    lastGoodObjects=objects;
-
-    hideErrors();
-    message.textContent=isRun
-      ?"실행 완료 · "+objects.length+"개 객체"
-      :"LIVE PREVIEW · "+objects.length+"개 객체";
-
-    previewStatus.textContent=isRun?"RUN SUCCESS":"LIVE";
+    lastValidCode=code.value;
+    renderAll();
+    clearError();
+    status.textContent=live?"Live Preview":"Compiled";
     return true;
   }catch(error){
-    if(myRun!==runNumber)return false;
-    showRuntimeError(error);
-    message.textContent="Runtime error";
-    previewStatus.textContent="ERROR";
+    showError(error);
     return false;
   }
 }
 
 function scheduleLivePreview(){
-  clearTimeout(updateTimer);
-  updateTimer=setTimeout(()=>{
-    compileAndRender(false);
-  },350);
+  clearTimeout(previewTimer);
+  previewTimer=setTimeout(()=>{
+    compileAndRender(true);
+  },200);
 }
 
-codeInput.addEventListener("input",()=>{
-  updateHighlight();
-  updateLineNumbers();
+code.addEventListener("input",()=>{
+  updateLines();
   scheduleLivePreview();
 });
 
-async function runCubase(){
-  clearTimeout(updateTimer);
-  message.textContent="Running...";
-  await compileAndRender(true);
-  enterFullscreen();
-}
+code.addEventListener("scroll",()=>{
+  lineNumbers.scrollTop=code.scrollTop;
+});
 
-$("runButton").addEventListener("click",runCubase);
+code.addEventListener("keydown",e=>{
+  if(e.key==="Tab"){
+    e.preventDefault();
+    const start=code.selectionStart;
+    const end=code.selectionEnd;
+    code.setRangeText("  ",start,end,"end");
+    updateLines();
+    scheduleLivePreview();
+  }
+});
 
-/* =====================================================
-   FULLSCREEN RESULT
-===================================================== */
+document.getElementById("runButton").addEventListener("click",async()=>{
+  const success=await compileAndRender(false);
+  if(success) enterFullscreen();
+});
+
+document.getElementById("incodeButton").addEventListener("click",()=>{
+  exitFullscreen();
+});
+
+document.getElementById("closePreview").addEventListener("click",()=>{
+  exitFullscreen();
+});
 
 function enterFullscreen(){
   preview.classList.add("fullscreen");
-  preview.style.left="0";
-  preview.style.top="0";
-  preview.style.right="auto";
-  requestAnimationFrame(resizeRenderer);
+  document.getElementById("closePreview").style.display="block";
+  setTimeout(resizeRenderer,50);
 }
 
 function exitFullscreen(){
   preview.classList.remove("fullscreen");
-  preview.style.left="";
-  preview.style.top="";
-  preview.style.right="14px";
-  requestAnimationFrame(resizeRenderer);
+  setTimeout(resizeRenderer,50);
 }
 
-$("closePreview").addEventListener("click",exitFullscreen);
-
-$("incodeButton").addEventListener("click",()=>{
-  exitFullscreen();
-  codeInput.focus();
-  message.textContent="Code input";
-});
-
 /* =====================================================
-   FLOATING PREVIEW DRAG
+   PREVIEW DRAG
 ===================================================== */
 
-const previewHeader=$("previewHeader");
-const workspace=$("workspace");
+const previewHead=document.getElementById("previewHead");
+let dragging=false,startX=0,startY=0,originX=0,originY=0;
 
-let dragging=false;
-let offsetX=0;
-let offsetY=0;
-
-previewHeader.addEventListener("pointerdown",e=>{
-  if(preview.classList.contains("fullscreen"))return;
-  if(e.target.closest("button"))return;
+previewHead.addEventListener("pointerdown",e=>{
+  if(preview.classList.contains("fullscreen")) return;
+  if(e.target.id==="closePreview") return;
 
   dragging=true;
-  const rect=preview.getBoundingClientRect();
-  offsetX=e.clientX-rect.left;
-  offsetY=e.clientY-rect.top;
+  startX=e.clientX;
+  startY=e.clientY;
 
-  previewHeader.setPointerCapture(e.pointerId);
-  e.preventDefault();
+  const rect=preview.getBoundingClientRect();
+  originX=rect.left;
+  originY=rect.top;
+  previewHead.setPointerCapture(e.pointerId);
 });
 
-previewHeader.addEventListener("pointermove",e=>{
-  if(!dragging)return;
+previewHead.addEventListener("pointermove",e=>{
+  if(!dragging) return;
+  const x=originX+(e.clientX-startX);
+  const y=originY+(e.clientY-startY);
 
-  const area=workspace.getBoundingClientRect();
-  const maxX=Math.max(0,area.width-preview.offsetWidth);
-  const maxY=Math.max(0,area.height-preview.offsetHeight);
-
-  let x=e.clientX-area.left-offsetX;
-  let y=e.clientY-area.top-offsetY;
-
-  x=Math.max(0,Math.min(maxX,x));
-  y=Math.max(0,Math.min(maxY,y));
-
-  preview.style.left=x+"px";
-  preview.style.top=y+"px";
+  preview.style.left=Math.max(0,x)+"px";
+  preview.style.top=Math.max(0,y)+"px";
   preview.style.right="auto";
 });
 
-previewHeader.addEventListener("pointerup",()=>dragging=false);
-previewHeader.addEventListener("pointercancel",()=>dragging=false);
+previewHead.addEventListener("pointerup",()=>dragging=false);
+previewHead.addEventListener("pointercancel",()=>dragging=false);
 
 /* =====================================================
    STARTUP
 ===================================================== */
 
-const starterCode=`<-STATE cubase->
-create "my_cube" {
-  position(0, 0, 0)
-  size(3, 3, 3)
-  rotation(Z, 0)
-  Volume(27)
-  color("#FF0000")
-  opacity(1)
-}
->-END cubase-<`;
-
-codeInput.value=starterCode;
-
-updateHighlight();
-updateLineNumbers();
-resizeRenderer();
-scheduleLivePreview();
-
-message.textContent="CUBASE editor ready";
-previewStatus.textContent="READY";
-
+updateLines();
+compileAndRender(true);
 </script>
 </body>
 </html>
