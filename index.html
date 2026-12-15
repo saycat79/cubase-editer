@@ -53,14 +53,20 @@ main{
   padding:15px 8px;
   color:#697587;
   text-align:right;
-  font:14px/22px monospace;
+  font-family:monospace;
+  font-size:14px;
+  font-weight:400;
+  line-height:22px;
+  letter-spacing:0;
   background:#151b26;
   overflow:hidden;
   white-space:pre;
   user-select:none;
 }
 
+/* 실제 입력창 */
 #code{
+  display:block;
   position:relative;
   z-index:2;
   flex:1;
@@ -70,37 +76,53 @@ main{
   margin:0;
   padding:15px;
   border:0;
+  border-radius:0;
   outline:none;
   resize:none;
   background:transparent;
+
   color:transparent;
   caret-color:#ffffff;
   -webkit-text-fill-color:transparent;
-  font:14px/22px monospace;
+
+  -webkit-appearance:none;
+  appearance:none;
+
+  font-family:monospace;
+  font-size:14px;
+  font-weight:400;
+  line-height:22px;
+  letter-spacing:0;
+
   white-space:pre;
   overflow:auto;
+  overflow-wrap:normal;
   tab-size:2;
+  -webkit-text-size-adjust:100%;
 }
 
-#code::selection{
-  background:rgba(100,150,255,.35);
-  color:transparent;
-}
-
+/* 색상 표시 레이어 */
 #highlight{
   position:absolute;
+  z-index:1;
   left:42px;
   right:0;
   top:0;
   bottom:0;
+  margin:0;
   padding:15px;
   overflow:hidden;
   pointer-events:none;
   white-space:pre;
-  font:14px/22px monospace;
-  tab-size:2;
-  color:#e5eaf3;
-  z-index:1;
+  background:transparent;
+
+  font-family:monospace;
+  font-size:14px;
+  font-weight:400;
+  line-height:22px;
+  letter-spacing:0;
+
+  -webkit-text-size-adjust:100%;
 }
 
 #highlightCode{
@@ -108,18 +130,32 @@ main{
   width:max-content;
   min-width:100%;
   min-height:100%;
+  margin:0;
+  padding:0;
   white-space:pre;
-  font:inherit;
+
+  font-family:monospace;
+  font-size:14px;
+  font-weight:400;
+  line-height:22px;
+  letter-spacing:0;
+
   transform:translate(0,0);
-  transform-origin:top left;
 }
 
-#highlight .keyword{color:#C792EA}
-#highlight .function{color:#82AAFF}
-#highlight .string{color:#C3E88D}
-#highlight .number{color:#F78C6C}
+#highlight .keyword{color:#c792ea}
+#highlight .function{color:#82aaff}
+#highlight .string{color:#c3e88d}
+#highlight .number{color:#f78c6c}
 #highlight .comment{color:#697587}
-#highlight .operator{color:#89DDFF}
+#highlight .operator{color:#89ddff}
+#highlight .identifier{color:#e5eaf3}
+
+#code::selection{
+  background:rgba(100,150,255,.4);
+  color:#ffffff;
+  -webkit-text-fill-color:#ffffff;
+}
 
 #preview{
   position:absolute;
@@ -234,14 +270,14 @@ footer button:last-child{
 }
 
 @media(max-width:600px){
-  #code,
-  #highlight,
-  #highlightCode{
+  #code,#highlight,#highlightCode{
     font-size:13px;
+    line-height:22px;
   }
 
   #lineNumbers{
     font-size:13px;
+    line-height:22px;
   }
 
   #preview{
@@ -271,9 +307,7 @@ footer button:last-child{
   <section id="editor">
     <div id="lineNumbers">1</div>
 
-    <div id="highlight">
-      <code id="highlightCode"></code>
-    </div>
+    <pre id="highlight"><code id="highlightCode"></code></pre>
 
     <textarea
       id="code"
@@ -366,83 +400,58 @@ function evaluateMath(source,variables={}){
   function primary(){
     const v=take();
 
-    if(v===undefined){
-      throw new Error("Unexpected end of expression");
-    }
+    if(v===undefined) throw new Error("Unexpected end of expression");
 
     if(v==="+") return unary();
     if(v==="-") return -unary();
 
     if(v==="("){
       const n=compare();
-
-      if(take()!==")"){
-        throw new Error("Missing )");
-      }
-
+      if(take()!==")") throw new Error("Missing )");
       return n;
     }
 
     if(!Number.isNaN(Number(v))) return Number(v);
-
     if(Object.hasOwn(variables,v)) return variables[v];
 
     const constants={
-      pi:Math.PI,
-      PI:Math.PI,
-      e:Math.E,
-      true:1,
-      false:0
+      pi:Math.PI,PI:Math.PI,e:Math.E,true:1,false:0
     };
 
     if(Object.hasOwn(constants,v)) return constants[v];
 
     const functions={
-      sin:Math.sin,
-      cos:Math.cos,
-      tan:Math.tan,
-      sqrt:Math.sqrt,
-      abs:Math.abs,
-      floor:Math.floor,
-      ceil:Math.ceil,
-      round:Math.round,
-      log:Math.log,
-      exp:Math.exp
+      sin:Math.sin,cos:Math.cos,tan:Math.tan,
+      sqrt:Math.sqrt,abs:Math.abs,
+      floor:Math.floor,ceil:Math.ceil,
+      round:Math.round,log:Math.log,exp:Math.exp
     };
 
-    if(functions[v] && peek()==="("){
+    if(functions[v]&&peek()==="("){
       take();
       const n=compare();
-
-      if(take()!==")"){
-        throw new Error("Missing ) after "+v);
-      }
-
+      if(take()!==")") throw new Error("Missing ) after "+v);
       return functions[v](n);
     }
 
     throw new Error("Unknown variable or function: "+v);
   }
 
-  function unary(){
-    return primary();
-  }
+  function unary(){return primary()}
 
   function power(){
     let a=primary();
-
-    if(peek()==="^" || peek()==="**"){
+    if(peek()==="^"||peek()==="**"){
       take();
       a=Math.pow(a,power());
     }
-
     return a;
   }
 
   function multiply(){
     let a=power();
 
-    while(peek()==="*" || peek()==="/"){
+    while(peek()==="*"||peek()==="/"){
       const op=take();
       const b=power();
       a=op==="*"?a*b:a/b;
@@ -454,7 +463,7 @@ function evaluateMath(source,variables={}){
   function add(){
     let a=multiply();
 
-    while(peek()==="+" || peek()==="-"){
+    while(peek()==="+"||peek()==="-"){
       const op=take();
       const b=multiply();
       a=op==="+"?a+b:a-b;
@@ -483,9 +492,7 @@ function evaluateMath(source,variables={}){
 
   const result=compare();
 
-  if(p<t.length){
-    throw new Error("Unexpected token: "+peek());
-  }
+  if(p<t.length) throw new Error("Unexpected token: "+peek());
 
   return result;
 }
@@ -523,9 +530,7 @@ class CBSXLexer{
         this.i+=2;
         const end=s.indexOf("**",this.i);
 
-        if(end===-1){
-          throw new CBSXError("Unclosed comment",this.line);
-        }
+        if(end===-1) throw new CBSXError("Unclosed comment",this.line);
 
         const part=s.slice(this.i,end);
         this.line+=(part.match(/\n/g)||[]).length;
@@ -533,39 +538,31 @@ class CBSXLexer{
         continue;
       }
 
-      if(c==='"' || c==="'"){
+      if(c==='"'||c==="'"){
         const quote=c;
         const start=this.i++;
         const startLine=this.line;
         let value="";
 
-        while(this.i<s.length && s[this.i]!==quote){
+        while(this.i<s.length&&s[this.i]!==quote){
           if(s[this.i]==="\n") this.line++;
 
           if(s[this.i]==="\\"){
             this.i++;
             const next=s[this.i++];
-
             if(next===undefined) break;
-
             value+=next==="n"?"\n":next;
           }else{
             value+=s[this.i++];
           }
         }
 
-        if(s[this.i]!==quote){
-          throw new CBSXError("Unclosed string",startLine);
-        }
+        if(s[this.i]!==quote) throw new CBSXError("Unclosed string",startLine);
 
         this.i++;
 
         this.tokens.push({
-          type:"string",
-          value,
-          start,
-          end:this.i,
-          line:startLine
+          type:"string",value,start,end:this.i,line:startLine
         });
 
         continue;
@@ -575,11 +572,8 @@ class CBSXLexer{
 
       if(["==","!=","<=",">=","**"].includes(two)){
         this.tokens.push({
-          type:"symbol",
-          value:two,
-          start:this.i,
-          end:this.i+2,
-          line:this.line
+          type:"symbol",value:two,
+          start:this.i,end:this.i+2,line:this.line
         });
 
         this.i+=2;
@@ -591,18 +585,13 @@ class CBSXLexer{
         const startLine=this.line;
         const m=s.slice(this.i).match(/^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/i);
 
-        if(!m){
-          throw new CBSXError("Invalid number",this.line);
-        }
+        if(!m) throw new CBSXError("Invalid number",this.line);
 
         this.i+=m[0].length;
 
         this.tokens.push({
-          type:"number",
-          value:Number(m[0]),
-          start,
-          end:this.i,
-          line:startLine
+          type:"number",value:Number(m[0]),
+          start,end:this.i,line:startLine
         });
 
         continue;
@@ -618,10 +607,7 @@ class CBSXLexer{
         this.tokens.push({
           type:KEYWORDS.has(m)?"keyword":
                FUNCTIONS.has(m)?"function":"identifier",
-          value:m,
-          start,
-          end:this.i,
-          line:startLine
+          value:m,start,end:this.i,line:startLine
         });
 
         continue;
@@ -629,11 +615,8 @@ class CBSXLexer{
 
       if("(){}[],.+-*/^<>=".includes(c)){
         this.tokens.push({
-          type:"symbol",
-          value:c,
-          start:this.i,
-          end:this.i+1,
-          line:this.line
+          type:"symbol",value:c,
+          start:this.i,end:this.i+1,line:this.line
         });
 
         this.i++;
@@ -644,11 +627,8 @@ class CBSXLexer{
     }
 
     this.tokens.push({
-      type:"eof",
-      value:"",
-      start:s.length,
-      end:s.length,
-      line:this.line
+      type:"eof",value:"",
+      start:s.length,end:s.length,line:this.line
     });
 
     return this.tokens;
@@ -675,28 +655,21 @@ class CBSXParser{
       this.p++;
       return true;
     }
-
     return false;
   }
 
   consume(v,msg){
     if(this.check(v)) return this.tokens[this.p++];
 
-    throw new CBSXError(
-      msg||"Expected "+v,
-      this.peek().line
-    );
+    throw new CBSXError(msg||"Expected "+v,this.peek().line);
   }
 
   parse(){
     const first=this.source.indexOf(START);
     const last=this.source.indexOf(END);
 
-    if(first===-1 || last===-1 || first>=last){
-      throw new CBSXError(
-        "Program wrapper is missing or incorrect.",
-        1
-      );
+    if(first===-1||last===-1||first>=last){
+      throw new CBSXError("Program wrapper is missing or incorrect.",1);
     }
 
     if(this.source.indexOf(START,first+1)!==-1){
@@ -715,17 +688,10 @@ class CBSXParser{
 
     const bodyStart=first+START.length;
     const body=this.source.slice(bodyStart,last);
-
-    const originalStartLine=
-      this.source.slice(0,bodyStart).split("\n").length;
+    const originalStartLine=this.source.slice(0,bodyStart).split("\n").length;
 
     this.source=body;
-
-    this.tokens=new CBSXLexer(
-      body,
-      originalStartLine
-    ).tokenize();
-
+    this.tokens=new CBSXLexer(body,originalStartLine).tokenize();
     this.p=0;
 
     return this.statements();
@@ -734,7 +700,7 @@ class CBSXParser{
   statements(until=""){
     const out=[];
 
-    while(this.peek().type!=="eof" && !this.check(until)){
+    while(this.peek().type!=="eof"&&!this.check(until)){
       out.push(this.statement());
     }
 
@@ -751,49 +717,16 @@ class CBSXParser{
     while(this.peek().type!=="eof"){
       const v=this.peek().value;
 
-      if(depth===0 && stopValues.includes(v)) break;
+      if(depth===0&&stopValues.includes(v)) break;
 
-      if(v==="(" || v==="{") depth++;
-      if(v===")" || v==="}") depth--;
+      if(v==="("||v==="{") depth++;
+      if(v===")"||v==="}") depth--;
 
       end=this.peek().end;
       this.p++;
     }
 
     return this.source.slice(start,end).trim();
-  }
-
-  rawBlock(){
-    const open=this.consume("{","Expected {");
-    const start=open.end;
-    let depth=1;
-    let close=null;
-
-    while(this.peek().type!=="eof"){
-      const t=this.peek();
-
-      if(t.value==="{") depth++;
-
-      if(t.value==="}"){
-        depth--;
-
-        if(depth===0){
-          close=t;
-          break;
-        }
-      }
-
-      this.p++;
-    }
-
-    if(!close){
-      throw new CBSXError("Unclosed block",open.line);
-    }
-
-    const raw=this.source.slice(start,close.start);
-    this.p++;
-
-    return raw.trim();
   }
 
   block(){
@@ -812,7 +745,6 @@ class CBSXParser{
     }
 
     this.consume(")");
-
     return args;
   }
 
@@ -821,13 +753,7 @@ class CBSXParser{
 
     if(this.match("create")){
       const name=this.consumeString();
-
-      return {
-        type:"create",
-        name,
-        body:this.block(),
-        line:token.line
-      };
+      return {type:"create",name,body:this.block(),line:token.line};
     }
 
     if(this.match("change")){
@@ -839,13 +765,7 @@ class CBSXParser{
         duration=Number(a[0]||0);
       }
 
-      return {
-        type:"change",
-        name,
-        duration,
-        body:this.block(),
-        line:token.line
-      };
+      return {type:"change",name,duration,body:this.block(),line:token.line};
     }
 
     if(this.match("if")){
@@ -856,17 +776,9 @@ class CBSXParser{
       const yes=this.block();
       let no=[];
 
-      if(this.match("else")){
-        no=this.block();
-      }
+      if(this.match("else")) no=this.block();
 
-      return {
-        type:"if",
-        condition,
-        yes,
-        no,
-        line:token.line
-      };
+      return {type:"if",condition,yes,no,line:token.line};
     }
 
     if(this.match("def")){
@@ -883,52 +795,31 @@ class CBSXParser{
 
       this.consume(")");
 
-      return {
-        type:"def",
-        name,
-        params,
-        body:this.block(),
-        line:token.line
-      };
+      return {type:"def",name,params,body:this.block(),line:token.line};
     }
 
     if(this.match("return")){
-      const value=this.expressionTextUntil(["}"]);
-
       return {
         type:"return",
-        value,
+        value:this.expressionTextUntil(["}"]),
         line:token.line
       };
     }
 
     if(this.match("repeat")){
       const args=this.arguments();
-
-      return {
-        type:"repeat",
-        count:args[0],
-        body:this.block(),
-        line:token.line
-      };
+      return {type:"repeat",count:args[0],body:this.block(),line:token.line};
     }
 
     if(this.match("excel")){
-      return {
-        type:"excel",
-        body:this.block(),
-        line:token.line
-      };
+      return {type:"excel",body:this.block(),line:token.line};
     }
 
     if(this.match("break")){
-      return {
-        type:"break",
-        line:token.line
-      };
+      return {type:"break",line:token.line};
     }
 
-    if(this.peek().type==="function" || this.peek().type==="identifier"){
+    if(this.peek().type==="function"||this.peek().type==="identifier"){
       const name=this.peek().value;
       this.p++;
 
@@ -954,7 +845,6 @@ class CBSXParser{
 
             if(this.peek().value==="}"){
               depth--;
-
               if(depth===0){
                 close=this.peek();
                 break;
@@ -964,9 +854,7 @@ class CBSXParser{
             this.p++;
           }
 
-          if(!close){
-            throw new CBSXError("Unclosed "+name+" block",token.line);
-          }
+          if(!close) throw new CBSXError("Unclosed "+name+" block",token.line);
 
           const formula=this.source.slice(rawStart,close.start).trim();
           this.p++;
@@ -974,7 +862,8 @@ class CBSXParser{
           let color=null;
 
           if(name==="patternfunction"){
-            this.consume("Expected comma after patternfunction block");
+            this.consume(",","Expected comma after patternfunction block");
+
             const comma=this.previous();
             const colorToken=this.peek();
 
@@ -985,22 +874,10 @@ class CBSXParser{
             color=this.consumeString();
           }
 
-          return {
-            type:"call",
-            name,
-            args,
-            formula,
-            color,
-            line:token.line
-          };
+          return {type:"call",name,args,formula,color,line:token.line};
         }
 
-        return {
-          type:"call",
-          name,
-          args,
-          line:token.line
-        };
+        return {type:"call",name,args,line:token.line};
       }
 
       throw new CBSXError("Expected function call after "+name,token.line);
@@ -1012,9 +889,7 @@ class CBSXParser{
   consumeString(){
     const t=this.peek();
 
-    if(t.type!=="string"){
-      throw new CBSXError("Expected a quoted string",t.line);
-    }
+    if(t.type!=="string") throw new CBSXError("Expected a quoted string",t.line);
 
     this.p++;
     return t.value;
@@ -1023,9 +898,7 @@ class CBSXParser{
   consumeIdentifier(){
     const t=this.peek();
 
-    if(t.type!=="identifier"){
-      throw new CBSXError("Expected identifier",t.line);
-    }
+    if(t.type!=="identifier") throw new CBSXError("Expected identifier",t.line);
 
     this.p++;
     return t.value;
@@ -1046,15 +919,10 @@ function splitEquation(source){
     if(c===")") depth--;
 
     if(
-      c==="=" &&
-      depth===0 &&
-      source[i-1]!=="=" &&
-      source[i+1]!=="="
+      c==="="&&depth===0&&
+      source[i-1]!=="="&&source[i+1]!=="="
     ){
-      return [
-        source.slice(0,i).trim(),
-        source.slice(i+1).trim()
-      ];
+      return [source.slice(0,i).trim(),source.slice(i+1).trim()];
     }
   }
 
@@ -1090,7 +958,6 @@ const renderer=new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-
 canvasHost.appendChild(renderer.domElement);
 
 scene.add(new THREE.AmbientLight(0xffffff,.7));
@@ -1100,11 +967,8 @@ light.position.set(6,10,8);
 light.castShadow=true;
 scene.add(light);
 
-const grid=new THREE.GridHelper(20,20,0x56657a,0x303b4d);
-scene.add(grid);
-
-const axes=new THREE.AxesHelper(3);
-scene.add(axes);
+scene.add(new THREE.GridHelper(20,20,0x56657a,0x303b4d));
+scene.add(new THREE.AxesHelper(3));
 
 const objectGroups=new Map();
 const objects=new Map();
@@ -1146,21 +1010,17 @@ function makePrimitive(n){
     case 10:return new THREE.SphereGeometry(1,32,24);
     case 11:return new THREE.ConeGeometry(1,1,32);
     case 12:return new THREE.CylinderGeometry(1,1,1,32);
-
-    default:
-      throw new Error("integral3D number must be between 1 and 12");
+    default:throw new Error("integral3D number must be between 1 and 12");
   }
 }
 
 function createPatternTexture(formula,color){
   const size=512;
   const canvas=document.createElement("canvas");
-
   canvas.width=size;
   canvas.height=size;
 
   const ctx=canvas.getContext("2d");
-
   ctx.fillStyle="#ffffff";
   ctx.fillRect(0,0,size,size);
   ctx.fillStyle=color;
@@ -1182,20 +1042,13 @@ function createPatternTexture(formula,color){
 
       let v;
 
-      try{
-        v=fn({x,y});
-      }catch{
-        continue;
-      }
+      try{v=fn({x,y})}catch{continue}
 
-      if(Math.abs(v)<.055){
-        ctx.fillRect(px,py,step,step);
-      }
+      if(Math.abs(v)<.055) ctx.fillRect(px,py,step,step);
     }
   }
 
   const texture=new THREE.CanvasTexture(canvas);
-
   texture.wrapS=THREE.RepeatWrapping;
   texture.wrapT=THREE.RepeatWrapping;
   texture.colorSpace=THREE.SRGBColorSpace;
@@ -1212,12 +1065,8 @@ function createImplicitGeometry(formula){
   const step=size*2/divisions;
 
   const tetra=[
-    [0,5,1,6],
-    [0,1,2,6],
-    [0,2,3,6],
-    [0,3,7,6],
-    [0,7,4,6],
-    [0,4,5,6]
+    [0,5,1,6],[0,1,2,6],[0,2,3,6],
+    [0,3,7,6],[0,7,4,6],[0,4,5,6]
   ];
 
   const corners=[
@@ -1226,16 +1075,11 @@ function createImplicitGeometry(formula){
   ];
 
   function val(p){
-    return fn({
-      x:p[0],
-      y:p[1],
-      z:p[2]
-    });
+    return fn({x:p[0],y:p[1],z:p[2]});
   }
 
   function interpolate(a,b,va,vb){
     const t=va/(va-vb);
-
     return [
       a[0]+(b[0]-a[0])*t,
       a[1]+(b[1]-a[1])*t,
@@ -1266,21 +1110,17 @@ function createImplicitGeometry(formula){
             (values[id]<=0?inside:outside).push(id);
           }
 
-          if(inside.length===0 || inside.length===4) continue;
+          if(inside.length===0||inside.length===4) continue;
 
           const pts=[];
 
           for(const a of inside){
             for(const b of outside){
-              pts.push(
-                interpolate(cube[a],cube[b],values[a],values[b])
-              );
+              pts.push(interpolate(cube[a],cube[b],values[a],values[b]));
             }
           }
 
-          if(pts.length===3){
-            triangle(pts[0],pts[1],pts[2]);
-          }
+          if(pts.length===3) triangle(pts[0],pts[1],pts[2]);
 
           if(pts.length===4){
             triangle(pts[0],pts[1],pts[2]);
@@ -1292,12 +1132,7 @@ function createImplicitGeometry(formula){
   }
 
   const g=new THREE.BufferGeometry();
-
-  g.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(positions,3)
-  );
-
+  g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
   g.computeVertexNormals();
 
   return g;
@@ -1306,17 +1141,13 @@ function createImplicitGeometry(formula){
 function createPathGeometry(formula){
   const lines=formula.split("\n").map(s=>s.trim()).filter(Boolean);
 
-  if(lines.length<1){
-    throw new Error("pathfunction needs an equation");
-  }
+  if(lines.length<1) throw new Error("pathfunction needs an equation");
 
   const equations=lines.map(splitEquation);
   const yEq=equations.find(e=>e[0]==="y");
   const zEq=equations.find(e=>e[0]==="z");
 
-  if(!yEq){
-    throw new Error("pathfunction requires y = ...");
-  }
+  if(!yEq) throw new Error("pathfunction requires y = ...");
 
   const points=[];
 
@@ -1324,7 +1155,6 @@ function createPathGeometry(formula){
     const vars={x};
     const y=evaluateMath(yEq[1],vars);
     const z=zEq?evaluateMath(zEq[1],vars):0;
-
     points.push(new THREE.Vector3(x,y,z));
   }
 
@@ -1357,10 +1187,7 @@ function materialFor(state){
   let map=null;
 
   if(state.pattern){
-    map=createPatternTexture(
-      state.pattern.formula,
-      state.pattern.color
-    );
+    map=createPatternTexture(state.pattern.formula,state.pattern.color);
   }
 
   return new THREE.MeshStandardMaterial({
@@ -1377,9 +1204,7 @@ function materialFor(state){
 
 function disposeGroup(group){
   group.traverse(child=>{
-    if(child.geometry){
-      child.geometry.dispose();
-    }
+    if(child.geometry) child.geometry.dispose();
 
     if(child.material){
       if(Array.isArray(child.material)){
@@ -1397,7 +1222,6 @@ function disposeGroup(group){
 
 function buildObject(state){
   const group=new THREE.Group();
-
   let geometry;
 
   if(state.shapeFormula){
@@ -1408,22 +1232,17 @@ function buildObject(state){
     geometry=makePrimitive(state.geometryType);
   }
 
-  const material=materialFor(state);
-  const mesh=new THREE.Mesh(geometry,material);
-
+  const mesh=new THREE.Mesh(geometry,materialFor(state));
   mesh.castShadow=true;
   mesh.receiveShadow=true;
 
   group.add(mesh);
-
   group.position.set(...state.position);
   group.scale.set(...state.size);
   group.rotation.set(...state.rotation.map(v=>v*Math.PI/180));
   group.visible=!state.hidden;
 
-  if(state.shadow===0){
-    mesh.castShadow=false;
-  }
+  if(state.shadow===0) mesh.castShadow=false;
 
   return group;
 }
@@ -1437,7 +1256,6 @@ function renderObject(state){
   }
 
   const group=buildObject(state);
-
   scene.add(group);
   objectGroups.set(state.name,group);
 }
@@ -1470,18 +1288,14 @@ class CBSXInterpreter{
     this.callDepth=0;
     this.maxLoop=1000;
     this.maxCallDepth=50;
-    this.changes=[];
   }
 
   async run(){
     for(const node of this.ast){
-      if(node.type==="def"){
-        this.functions.set(node.name,node);
-      }
+      if(node.type==="def") this.functions.set(node.name,node);
     }
 
     await this.execute(this.ast.filter(n=>n.type!=="def"));
-
     return true;
   }
 
@@ -1498,10 +1312,7 @@ class CBSXInterpreter{
     for(const node of nodes){
       try{
         if(node.type==="break"){
-          if(this.loopDepth<=0){
-            throw new Error("break can only be used inside a loop");
-          }
-
+          if(this.loopDepth<=0) throw new Error("break can only be used inside a loop");
           throw {cubaseBreak:true,line:node.line};
         }
 
@@ -1517,11 +1328,8 @@ class CBSXInterpreter{
 
       }catch(error){
         if(
-          error &&
-          typeof error==="object" &&
-          !error.line &&
-          !error.cubaseBreak &&
-          !error.cubaseReturn
+          error&&typeof error==="object"&&
+          !error.line&&!error.cubaseBreak&&!error.cubaseReturn
         ){
           error.line=node.line;
         }
@@ -1535,13 +1343,10 @@ class CBSXInterpreter{
     switch(node.type){
 
       case "create":{
-        if(objects.has(node.name)){
-          throw new Error("Object already exists: "+node.name);
-        }
+        if(objects.has(node.name)) throw new Error("Object already exists: "+node.name);
 
         const state=defaultState(node.name);
         const previous=this.current;
-
         this.current=state;
 
         try{
@@ -1552,20 +1357,16 @@ class CBSXInterpreter{
 
         objects.set(node.name,state);
         renderObject(state);
-
         break;
       }
 
       case "change":{
         const state=objects.get(node.name);
 
-        if(!state){
-          throw new Error("Object not found: "+node.name);
-        }
+        if(!state) throw new Error("Object not found: "+node.name);
 
         const before=structuredClone(state);
         const previous=this.current;
-
         this.current=state;
 
         try{
@@ -1576,16 +1377,9 @@ class CBSXInterpreter{
 
         if(node.duration>0&&!this.live){
           const after=structuredClone(state);
-
           Object.assign(state,before);
           renderObject(state);
-
-          await this.animateChange(
-            state,
-            before,
-            after,
-            node.duration
-          );
+          await this.animateChange(state,before,after,node.duration);
         }else{
           renderObject(state);
         }
@@ -1595,21 +1389,14 @@ class CBSXInterpreter{
 
       case "if":{
         const result=this.evaluate(node.condition,local);
-
-        await this.execute(
-          result?node.yes:node.no,
-          local
-        );
-
+        await this.execute(result?node.yes:node.no,local);
         break;
       }
 
       case "repeat":{
         const count=Math.floor(this.evaluate(node.count,local));
 
-        if(count<0||count>this.maxLoop){
-          throw new Error("repeat limit is 1000");
-        }
+        if(count<0||count>this.maxLoop) throw new Error("repeat limit is 1000");
 
         this.loopDepth++;
 
@@ -1662,34 +1449,27 @@ class CBSXInterpreter{
       const value=x.trim();
 
       if(
-        (value.startsWith('"')&&value.endsWith('"')) ||
+        (value.startsWith('"')&&value.endsWith('"'))||
         (value.startsWith("'")&&value.endsWith("'"))
       ){
         return value.slice(1,-1);
       }
 
-      if(node.name==="rotation"&&index===0){
-        return value;
-      }
+      if(node.name==="rotation"&&index===0) return value;
 
       return this.evaluate(value,local);
     });
 
     const s=this.current;
 
-    if(node.name==="time"){
-      return a[0]||0;
-    }
+    if(node.name==="time") return a[0]||0;
 
     if(node.name==="timestop"){
-      if(!this.live){
-        await new Promise(resolve=>setTimeout(resolve,1000));
-      }
-
+      if(!this.live) await new Promise(resolve=>setTimeout(resolve,1000));
       return;
     }
 
-    if(!s && FUNCTIONS.has(node.name)){
+    if(!s&&FUNCTIONS.has(node.name)){
       throw new Error(node.name+" must be used inside an object block");
     }
 
@@ -1711,15 +1491,9 @@ class CBSXInterpreter{
         const axis=node.args[0]?.trim();
         const angle=a[1]||0;
 
-        const index={
-          X:0,
-          Y:1,
-          Z:2
-        }[axis?.toUpperCase()];
+        const index={X:0,Y:1,Z:2}[axis?.toUpperCase()];
 
-        if(index===undefined){
-          throw new Error("rotation axis must be X, Y or Z");
-        }
+        if(index===undefined) throw new Error("rotation axis must be X, Y or Z");
 
         s.rotation[index]=angle;
         break;
@@ -1733,14 +1507,10 @@ class CBSXInterpreter{
         s.color=a[0]||"#ffffff";
         break;
 
-      case "opacity":{
-        if(a[0]<0||a[0]>100){
-          throw new Error("opacity must be between 0 and 100");
-        }
-
+      case "opacity":
+        if(a[0]<0||a[0]>100) throw new Error("opacity must be between 0 and 100");
         s.opacity=a[0]/100;
         break;
-      }
 
       case "hide":
         s.hidden=true;
@@ -1752,7 +1522,6 @@ class CBSXInterpreter{
 
       case "delete":{
         objects.delete(s.name);
-
         const g=objectGroups.get(s.name);
 
         if(g){
@@ -1767,14 +1536,11 @@ class CBSXInterpreter{
       case "integral3D":{
         const n=Math.floor(a[0]);
 
-        if(n<1||n>12){
-          throw new Error("integral3D supports 1 to 12");
-        }
+        if(n<1||n>12) throw new Error("integral3D supports 1 to 12");
 
         s.geometryType=n;
         s.shapeFormula=null;
         s.pathFormula=null;
-
         break;
       }
 
@@ -1789,21 +1555,12 @@ class CBSXInterpreter{
         break;
 
       case "patternfunction":
-        s.pattern={
-          formula:node.formula,
-          color:node.color
-        };
+        s.pattern={formula:node.formula,color:node.color};
         break;
 
-      case "shadow":{
-        const strength=Math.max(
-          0,
-          Math.min(10,a[0]??1)
-        );
-
-        s.shadow=strength;
+      case "shadow":
+        s.shadow=Math.max(0,Math.min(10,a[0]??1));
         break;
-      }
 
       case "plane":
         break;
@@ -1816,9 +1573,7 @@ class CBSXInterpreter{
         }
     }
 
-    if(s && objects.has(s.name)){
-      renderObject(s);
-    }
+    if(s&&objects.has(s.name)) renderObject(s);
   }
 
   async callUserFunction(node,local){
@@ -1830,9 +1585,7 @@ class CBSXInterpreter{
     const args=node.args.map(x=>this.evaluate(x,local));
     const scope={...local};
 
-    def.params.forEach((p,i)=>{
-      scope[p]=args[i]??0;
-    });
+    def.params.forEach((p,i)=>scope[p]=args[i]??0);
 
     this.callDepth++;
 
@@ -1852,10 +1605,8 @@ class CBSXInterpreter{
 
     const fromPos=before.position.slice();
     const toPos=after.position.slice();
-
     const fromSize=before.size.slice();
     const toSize=after.size.slice();
-
     const fromRot=before.rotation.slice();
     const toRot=after.rotation.slice();
 
@@ -1864,17 +1615,9 @@ class CBSXInterpreter{
         const t=Math.min(1,(now-start)/ms);
         const smooth=t*t*(3-2*t);
 
-        state.position=fromPos.map(
-          (v,i)=>v+(toPos[i]-v)*smooth
-        );
-
-        state.size=fromSize.map(
-          (v,i)=>v+(toSize[i]-v)*smooth
-        );
-
-        state.rotation=fromRot.map(
-          (v,i)=>v+(toRot[i]-v)*smooth
-        );
+        state.position=fromPos.map((v,i)=>v+(toPos[i]-v)*smooth);
+        state.size=fromSize.map((v,i)=>v+(toSize[i]-v)*smooth);
+        state.rotation=fromRot.map((v,i)=>v+(toRot[i]-v)*smooth);
 
         renderObject(state);
 
@@ -1899,8 +1642,7 @@ class CBSXInterpreter{
 const code=document.getElementById("code");
 const lineNumbers=document.getElementById("lineNumbers");
 const highlight=document.getElementById("highlight");
-const highlightCodeElement=document.getElementById("highlightCode");
-
+const highlightCode=document.getElementById("highlightCode");
 const errorPanel=document.getElementById("errorPanel");
 const status=document.getElementById("status");
 const preview=document.getElementById("preview");
@@ -1910,51 +1652,54 @@ const preview=document.getElementById("preview");
 ===================================================== */
 
 function escapeHTML(text){
-  return text.replace(/[&<>"']/g,c=>({
+  return text.replace(/[&<>"']/g,char=>({
     "&":"&amp;",
     "<":"&lt;",
     ">":"&gt;",
     '"':"&quot;",
     "'":"&#39;"
-  })[c]);
+  })[char]);
 }
 
-function highlightCode(){
-  const source=code.value;
-
+function highlightText(source){
   const pattern=/\*\*[\s\S]*?\*\*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:create|change|repeat|excel|break|if|else|def|return)\b|\b(?:position|move|size|rotation|Volume|color|opacity|hide|show|delete|timestop|shapefunction|pathfunction|patternfunction|integral3D|plane|shadow|time)\b|\b\d+(?:\.\d+)?\b|==|!=|<=|>=|[+\-*/^=<>]/g;
 
   let result="";
   let last=0;
+  let match;
 
-  for(const match of source.matchAll(pattern)){
-    const text=match[0];
-    const index=match.index;
+  while((match=pattern.exec(source))!==null){
+    result+=escapeHTML(source.slice(last,match.index));
 
-    result+=escapeHTML(source.slice(last,index));
-
+    const token=match[0];
     let type="operator";
 
-    if(text.startsWith("**")){
+    if(token.startsWith("**")&&token.endsWith("**")){
       type="comment";
-    }else if(text.startsWith('"')||text.startsWith("'")){
+    }else if(token.startsWith('"')||token.startsWith("'")){
       type="string";
-    }else if(/^\d/.test(text)){
-      type="number";
-    }else if(KEYWORDS.has(text)){
+    }else if(KEYWORDS.has(token)){
       type="keyword";
-    }else if(FUNCTIONS.has(text)){
+    }else if(FUNCTIONS.has(token)){
       type="function";
+    }else if(/^\d/.test(token)){
+      type="number";
     }
 
-    result+=`<span class="${type}">${escapeHTML(text)}</span>`;
-
-    last=index+text.length;
+    result+='<span class="'+type+'">'+escapeHTML(token)+'</span>';
+    last=pattern.lastIndex;
   }
 
   result+=escapeHTML(source.slice(last));
 
-  highlightCodeElement.innerHTML=result;
+  return result;
+}
+
+let composing=false;
+
+function updateHighlight(){
+  highlightCode.innerHTML=highlightText(code.value)+"\n";
+  syncEditorScroll();
 }
 
 function updateLines(){
@@ -1965,14 +1710,13 @@ function updateLines(){
     (_,i)=>i+1
   ).join("\n");
 
-  highlightCode();
-  syncEditorScroll();
+  updateHighlight();
 }
 
 function syncEditorScroll(){
   lineNumbers.scrollTop=code.scrollTop;
 
-  highlightCodeElement.style.transform=
+  highlightCode.style.transform=
     `translate(${-code.scrollLeft}px, ${-code.scrollTop}px)`;
 }
 
@@ -2026,19 +1770,17 @@ async function compileAndRender(live=false,showErrors=true){
 
     objects.clear();
 
-    objectGroups.forEach(g=>{
+    for(const g of objectGroups.values()){
       scene.remove(g);
       disposeGroup(g);
-    });
+    }
 
     objectGroups.clear();
 
     const interpreter=new CBSXInterpreter(ast,{live});
-
     await interpreter.run();
 
     lastValidCode=code.value;
-
     renderAll();
     clearError();
 
@@ -2047,10 +1789,7 @@ async function compileAndRender(live=false,showErrors=true){
     return true;
 
   }catch(error){
-    if(showErrors){
-      showError(error);
-    }
-
+    if(showErrors) showError(error);
     return false;
   }
 }
@@ -2067,14 +1806,40 @@ function scheduleLivePreview(){
    EDITOR EVENTS
 ===================================================== */
 
-code.addEventListener("input",()=>{
+code.addEventListener("input",e=>{
+  if(composing||e.isComposing){
+    scheduleLivePreview();
+    return;
+  }
+
   updateLines();
   scheduleLivePreview();
 });
 
-code.addEventListener("scroll",()=>{
-  syncEditorScroll();
+code.addEventListener("compositionstart",()=>{
+  composing=true;
+
+  /* 한글 조합 중에는 실제 입력 글자를 표시 */
+  highlight.style.visibility="hidden";
+  code.style.color="#e5eaf3";
+  code.style.webkitTextFillColor="#e5eaf3";
 });
+
+code.addEventListener("compositionend",()=>{
+  composing=false;
+
+  requestAnimationFrame(()=>{
+    updateLines();
+
+    code.style.color="transparent";
+    code.style.webkitTextFillColor="transparent";
+    highlight.style.visibility="visible";
+
+    scheduleLivePreview();
+  });
+});
+
+code.addEventListener("scroll",syncEditorScroll);
 
 code.addEventListener("keydown",e=>{
   if(e.key==="Tab"){
@@ -2097,30 +1862,20 @@ code.addEventListener("keydown",e=>{
 document.getElementById("runButton").addEventListener("click",async()=>{
   const success=await compileAndRender(false,true);
 
-  if(success){
-    enterFullscreen();
-  }
+  if(success) enterFullscreen();
 });
 
-document.getElementById("incodeButton").addEventListener("click",()=>{
-  exitFullscreen();
-});
-
-document.getElementById("closePreview").addEventListener("click",()=>{
-  exitFullscreen();
-});
+document.getElementById("incodeButton").addEventListener("click",exitFullscreen);
+document.getElementById("closePreview").addEventListener("click",exitFullscreen);
 
 function enterFullscreen(){
   preview.classList.add("fullscreen");
-
   document.getElementById("closePreview").style.display="block";
-
   setTimeout(resizeRenderer,50);
 }
 
 function exitFullscreen(){
   preview.classList.remove("fullscreen");
-
   setTimeout(resizeRenderer,50);
 }
 
@@ -2141,7 +1896,6 @@ previewHead.addEventListener("pointerdown",e=>{
   if(e.target.id==="closePreview") return;
 
   dragging=true;
-
   startX=e.clientX;
   startY=e.clientY;
 
@@ -2164,13 +1918,8 @@ previewHead.addEventListener("pointermove",e=>{
   preview.style.right="auto";
 });
 
-previewHead.addEventListener("pointerup",()=>{
-  dragging=false;
-});
-
-previewHead.addEventListener("pointercancel",()=>{
-  dragging=false;
-});
+previewHead.addEventListener("pointerup",()=>dragging=false);
+previewHead.addEventListener("pointercancel",()=>dragging=false);
 
 /* =====================================================
    STARTUP
@@ -2178,7 +1927,6 @@ previewHead.addEventListener("pointercancel",()=>{
 
 updateLines();
 clearError();
-
 compileAndRender(true,false);
 
 </script>
